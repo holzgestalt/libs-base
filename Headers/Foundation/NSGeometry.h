@@ -102,7 +102,11 @@ typedef NS_ENUM(NSUInteger, NSRectEdge)
   NSMinXEdge = 0,
   NSMinYEdge = 1,
   NSMaxXEdge = 2,
-  NSMaxYEdge = 3
+  NSMaxYEdge = 3,
+  NSRectEdgeMinX = NSMinXEdge,
+  NSRectEdgeMinY = NSMinYEdge,
+  NSRectEdgeMaxX = NSMaxXEdge,
+  NSRectEdgeMaxY = NSMaxYEdge
 };
 /** Sides of a rectangle.
 <example>
