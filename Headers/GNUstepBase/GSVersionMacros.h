@@ -385,6 +385,18 @@
 #  endif
 #endif
 
+/* Keeps the object of a local variable alive until the end of its scope,
+ * not only until its last use, under ARC: for a buffer such as -[NSData
+ * bytes] that is used after the variable. As in Cocoa's NSObjCRuntime.h.
+ */
+#ifndef NS_VALID_UNTIL_END_OF_SCOPE
+#  if defined(__clang__)
+#    define NS_VALID_UNTIL_END_OF_SCOPE __attribute__((objc_precise_lifetime))
+#  else
+#    define NS_VALID_UNTIL_END_OF_SCOPE
+#  endif
+#endif
+
 #if defined(__clang__) && defined(__OBJC__)
 static inline void gs_consumed(id NS_CONSUMED o) GS_UNUSED_FUNC;
 static inline void gs_consumed(id NS_CONSUMED GS_UNUSED_ARG o) { return; }
