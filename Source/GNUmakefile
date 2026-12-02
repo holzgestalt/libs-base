@@ -444,6 +444,10 @@ tzfile.h
 COREFOUNDATION_HEADERS = \
 CFCGTypes.h
 
+# os_unfair_lock, for code written for Apple's platforms.
+OS_HEADERS = \
+lock.h
+
 FOUNDATION_HEADERS = \
 Foundation.h \
 FoundationErrors.h \
@@ -617,7 +621,8 @@ HEADERS_INSTALL = \
 	$(OBJECTIVEC2_HEADERS) \
 	$(GNUSTEPBASE_HEADERS) \
 	$(FOUNDATION_HEADERS) \
-	$(COREFOUNDATION_HEADERS)
+	$(COREFOUNDATION_HEADERS) \
+	$(OS_HEADERS)
 
 GENERATED_HFILES = \
 dynamic-load.h \

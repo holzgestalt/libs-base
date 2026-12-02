@@ -63,6 +63,11 @@ ifneq ($(base),no)
 	  $(GNUSTEP_HEADERS)/CoreFoundation/$$file ; \
 	done
 endif
+	$(MKDIRS) $(GNUSTEP_HEADERS)/os
+	for file in $(OS_HEADERS); do \
+	  $(INSTALL_DATA) ../Headers/os/$$file \
+	  $(GNUSTEP_HEADERS)/os/$$file ; \
+	done
 	$(MKDIRS) $(GNUSTEP_HEADERS)/GNUstepBase
 	for file in $(GNUSTEPBASE_HEADERS); do \
 	  $(INSTALL_DATA) ../Headers/GNUstepBase/$$file \
@@ -97,6 +102,9 @@ endif
 before-uninstall::
 	for file in $(GNUSTEPBASE_HEADERS); do \
 	  rm -f $(GNUSTEP_HEADERS)/GNUstepBase/$$file ; \
+	done
+	for file in $(OS_HEADERS); do \
+	  rm -f $(GNUSTEP_HEADERS)/os/$$file ; \
 	done
 	rm -f $(GNUSTEP_HEADERS)/$(GNUSTEP_TARGET_DIR)/GNUstepBase/GSConfig.h
 
