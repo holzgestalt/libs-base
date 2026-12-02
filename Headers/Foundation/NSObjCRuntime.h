@@ -43,6 +43,13 @@
 #include <limits.h>
 #include <float.h>
 
+#if !defined(__APPLE__) && !defined(GS_FIXED_DEFINED)
+#include <stdint.h>
+/* MacTypes.h defines Fixed as a signed 16.16 fixed-point value. */
+typedef int32_t Fixed;
+#define GS_FIXED_DEFINED 1
+#endif
+
 /* NS_INLINE */
 #if !defined(NS_INLINE)
 #define NS_INLINE static inline
