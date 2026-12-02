@@ -413,6 +413,11 @@ typedef enum _NSStringEncoding
   NSEBCDICCP037StringEncoding             = 0x80000C02,  /* code page 037, extended EBCDIC (Latin-1 set) for US,Canada... */
 } NSStringEncoding;
 
+#if !defined(__APPLE__) && !defined(kTextEncodingMacRoman)
+/* Legacy Text Encoding Manager identifier for Mac Roman. */
+#define kTextEncodingMacRoman 0
+#endif
+
 enum {
   NSOpenStepUnicodeReservedBase = 0xF400
 };
