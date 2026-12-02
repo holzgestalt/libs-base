@@ -201,6 +201,54 @@ extern "C" {
 #endif
 
 /*
+ * Additional Apple Swift / CoreFoundation annotation macros.
+ *
+ * GNUstep does not import declarations into Swift, so these no-op shims
+ * keep Apple-authored headers (and applications such as Glyphs) compiling
+ * without changing their behaviour. They expand to nothing where the
+ * corresponding attribute is unavailable.
+ */
+#ifndef NS_TYPED_ENUM
+#  define NS_TYPED_ENUM
+#endif
+#ifndef NS_TYPED_EXTENSIBLE_ENUM
+#  define NS_TYPED_EXTENSIBLE_ENUM
+#endif
+#ifndef NS_CLOSED_ENUM
+#  define NS_CLOSED_ENUM NS_ENUM
+#endif
+#ifndef NS_REFINED_FOR_SWIFT
+#  define NS_REFINED_FOR_SWIFT
+#endif
+#ifndef NS_SWIFT_UI_ACTOR
+#  define NS_SWIFT_UI_ACTOR
+#endif
+#ifndef NS_SWIFT_NONISOLATED
+#  define NS_SWIFT_NONISOLATED
+#endif
+#ifndef NS_SWIFT_DISABLE_ASYNC
+#  define NS_SWIFT_DISABLE_ASYNC
+#endif
+#ifndef NS_SWIFT_UNAVAILABLE
+#  define NS_SWIFT_UNAVAILABLE(_message)
+#endif
+#ifndef NS_SWIFT_GENERATED
+#  define NS_SWIFT_GENERATED
+#endif
+#ifndef CF_RETURNS_RETAINED
+#  define CF_RETURNS_RETAINED
+#endif
+#ifndef CF_RETURNS_NOT_RETAINED
+#  define CF_RETURNS_NOT_RETAINED
+#endif
+#ifndef CF_IMPLICITLY_RETAINED
+#  define CF_IMPLICITLY_RETAINED
+#endif
+#ifndef CF_IMPLICITLY_RETAINED_RETURN_VALUE
+#  define CF_IMPLICITLY_RETAINED_RETURN_VALUE
+#endif
+
+/*
  * Backwards compatibility macro for instance type.
  */
 #if !__has_feature(objc_instancetype)
