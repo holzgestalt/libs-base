@@ -37,6 +37,8 @@
 @class NSString;
 @class NSTimeZone;
 
+typedef NSString *NSCalendarIdentifier;
+
 #if	defined(__cplusplus)
 extern "C" {
 #endif

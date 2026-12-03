@@ -37,6 +37,8 @@ extern "C" {
 @class NSArray;
 @class NSString;
 
+typedef NSString *NSValueTransformerName;
+
 /** This transformer converts a YES to a NO and a NO to a YES.
  */
 GS_EXPORT NSString* const NSNegateBooleanTransformerName;

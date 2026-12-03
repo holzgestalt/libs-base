@@ -40,6 +40,14 @@ extern "C" {
 @class NSDictionary;
 @class NSArray;
 
+typedef NSString *NSURLResourceKey;
+typedef NSString *NSURLFileResourceType;
+typedef NSString *NSURLThumbnailDictionaryItem;
+typedef NSString *NSURLFileProtectionType;
+typedef NSString *NSURLUbiquitousItemDownloadingStatus;
+typedef NSString *NSURLUbiquitousSharedItemRole;
+typedef NSString *NSURLUbiquitousSharedItemPermissions;
+
 NS_ASSUME_NONNULL_BEGIN
 
 /**

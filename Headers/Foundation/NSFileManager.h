@@ -190,6 +190,11 @@ extern "C" {
 @class NSError;
 @class NSURL;
 
+typedef NSString *NSFileAttributeKey;
+typedef NSString *NSFileAttributeType;
+typedef NSString *NSFileProtectionType;
+typedef NSString *NSFileProviderServiceName;
+
 @protocol NSFileManagerDelegate;
 
 /* MacOS-X defines OSType as a 32bit unsigned integer.

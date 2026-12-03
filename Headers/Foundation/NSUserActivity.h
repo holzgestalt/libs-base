@@ -36,6 +36,8 @@ extern "C" {
 
 @class NSString, NSURL, NSSet, NSDictionary, NSMutableDictionary, NSDate;
 
+typedef NSString *NSUserActivityPersistentIdentifier;
+
 @protocol NSUserActivityDelegate;
 
 GS_EXPORT NSString * const NSUserActivityTypeBrowsingWeb;

@@ -40,6 +40,7 @@ extern "C" {
 NS_ASSUME_NONNULL_BEGIN
 
 typedef NSString* NSErrorDomain;
+typedef NSString* NSErrorUserInfoKey;
 
 /**
  * Key for user info dictionary component which describes the error in

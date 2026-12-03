@@ -39,6 +39,8 @@ extern "C" {
 @class NSString;
 @class NSCharacterSet;
 
+typedef NSString *NSLocaleKey;
+
 typedef NSUInteger NSLocaleLanguageDirection;
 enum
 {

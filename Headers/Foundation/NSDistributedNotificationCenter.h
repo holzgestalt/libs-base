@@ -31,6 +31,10 @@
 #import	<Foundation/NSLock.h>
 #import	<Foundation/NSNotification.h>
 
+@class NSString;
+
+typedef NSString *NSDistributedNotificationCenterType;
+
 #if	defined(__cplusplus)
 extern "C" {
 #endif

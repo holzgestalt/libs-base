@@ -42,6 +42,8 @@ extern "C" {
 @class NSError;
 @class NSString;
 
+typedef NSString *NSKeyValueOperator;
+
 /** An exception for an unknown key in [NSObject(NSKeyValueCoding)]. */
 GS_EXPORT NSString* const NSUndefinedKeyException;
 

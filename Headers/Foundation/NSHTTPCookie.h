@@ -39,6 +39,9 @@ extern "C" {
 @class NSString;
 @class NSURL;
 
+typedef NSString *NSHTTPCookiePropertyKey;
+typedef NSString *NSHTTPCookieStringPolicy;
+
 GS_EXPORT NSString * const NSHTTPCookieComment; /** Obtain text of the comment */
 GS_EXPORT NSString * const NSHTTPCookieCommentURL; /** Obtain the comment URL */
 GS_EXPORT NSString * const NSHTTPCookieDiscard; /** Obtain the sessions discard setting */

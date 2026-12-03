@@ -88,6 +88,11 @@ part of the full path after that prefix.
 #import	<Foundation/NSObject.h>
 #import	<Foundation/NSRange.h>
 
+@class NSString;
+
+typedef NSString *NSStringTransform;
+typedef NSString *NSStringEncodingDetectionOptionsKey;
+
 #if	defined(__cplusplus)
 extern "C" {
 #endif

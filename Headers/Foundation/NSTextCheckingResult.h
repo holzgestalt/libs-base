@@ -29,6 +29,8 @@
 @class NSTimeZone;
 @class NSURL;
 
+typedef NSString *NSTextCheckingKey;
+
 typedef uint64_t NSTextCheckingType;
 enum
 {

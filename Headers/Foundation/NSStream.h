@@ -28,6 +28,14 @@
 
 #import	<Foundation/NSObject.h>
 
+@class NSString;
+
+typedef NSString *NSStreamPropertyKey;
+typedef NSString *NSStreamSocketSecurityLevel;
+typedef NSString *NSStreamSOCKSProxyConfiguration;
+typedef NSString *NSStreamSOCKSProxyVersion;
+typedef NSString *NSStreamNetworkServiceTypeValue;
+
 #if	defined(__cplusplus)
 extern "C" {
 #endif

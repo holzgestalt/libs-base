@@ -37,6 +37,8 @@ extern "C" {
 @class NSMutableArray;
 @class NSInvocation;
 
+typedef NSString *NSUndoManagerUserInfoKey;
+
 /** Defines run loop ordering for closing undo groupings. */
 enum {
   NSUndoCloseGroupingRunLoopOrdering = 350000
