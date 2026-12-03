@@ -227,6 +227,34 @@ extern "C" {
 #endif
 
 /*
+ * How Swift imports a method with a completion handler as an async
+ * function: NS_SWIFT_DISABLE_ASYNC imports it only with its handler,
+ * NS_SWIFT_ASYNC(index) names the handler's parameter (counted from 1),
+ * NS_SWIFT_ASYNC_NAME gives the async function's name and
+ * NS_SWIFT_ASYNC_THROWS_ON_FALSE(index) makes it throw when the handler's
+ * BOOL parameter at index is NO.
+ */
+#if __has_attribute(swift_async)
+#  define NS_SWIFT_DISABLE_ASYNC __attribute__((swift_async(none)))
+#  define NS_SWIFT_ASYNC(_index) \
+  __attribute__((swift_async(not_swift_private, _index)))
+#else
+#  define NS_SWIFT_DISABLE_ASYNC
+#  define NS_SWIFT_ASYNC(_index)
+#endif
+#if __has_attribute(swift_async_name)
+#  define NS_SWIFT_ASYNC_NAME(_name) __attribute__((swift_async_name(#_name)))
+#else
+#  define NS_SWIFT_ASYNC_NAME(_name)
+#endif
+#if __has_attribute(swift_async_error)
+#  define NS_SWIFT_ASYNC_THROWS_ON_FALSE(_index) \
+  __attribute__((swift_async_error(zero_argument, _index)))
+#else
+#  define NS_SWIFT_ASYNC_THROWS_ON_FALSE(_index)
+#endif
+
+/*
  * Backwards compatibility macro for instance type.
  */
 #if !__has_feature(objc_instancetype)
