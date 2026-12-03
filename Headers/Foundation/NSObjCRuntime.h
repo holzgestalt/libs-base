@@ -149,6 +149,25 @@ extern "C" {
 #define NS_ENUM(...) _GS_GET_ENUM_MACRO(__VA_ARGS__,_GS_NAMED_ENUM,_GS_ANON_ENUM)(__VA_ARGS__)
 
 /*
+ * Mark a typedef whose values are global constants, such as
+ *   typedef NSString *GSCompositingOperation NS_TYPED_ENUM;
+ * Swift imports it as a struct: a closed set of values with NS_TYPED_ENUM,
+ * an open one with NS_TYPED_EXTENSIBLE_ENUM.  In C and Objective-C it is
+ * the plain typedef.
+ */
+#if __has_attribute(swift_wrapper)
+#  define _GS_TYPED_ENUM __attribute__((swift_wrapper(enum)))
+#  define _GS_TYPED_EXTENSIBLE_ENUM __attribute__((swift_wrapper(struct)))
+#else
+#  define _GS_TYPED_ENUM
+#  define _GS_TYPED_EXTENSIBLE_ENUM
+#endif
+#define NS_TYPED_ENUM _GS_TYPED_ENUM
+#define NS_TYPED_EXTENSIBLE_ENUM _GS_TYPED_EXTENSIBLE_ENUM
+#define NS_STRING_ENUM _GS_TYPED_ENUM
+#define NS_EXTENSIBLE_STRING_ENUM _GS_TYPED_EXTENSIBLE_ENUM
+
+/*
  * If the compiler supports nullability qualifiers, we define the macros for
  * non-null sections.
  */
