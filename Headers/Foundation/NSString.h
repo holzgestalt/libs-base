@@ -102,6 +102,18 @@ extern "C" {
  */
 typedef uint16_t unichar;
 
+#if	!defined(__APPLE__)
+/* The ranges of the surrogates in UTF-16 text.  On macOS they come with
+ * CoreServices, which Foundation includes there.
+ */
+enum {
+  kUCHighSurrogateRangeStart = 0xD800,
+  kUCHighSurrogateRangeEnd = 0xDBFF,
+  kUCLowSurrogateRangeStart = 0xDC00,
+  kUCLowSurrogateRangeEnd = 0xDFFF
+};
+#endif
+
 #if OS_API_VERSION(MAC_OS_X_VERSION_10_5,GS_API_LATEST) 
 #define NSMaximumStringLength   (INT_MAX-1)
 #endif
