@@ -180,6 +180,7 @@ GSHTTPAuthentication.m \
 GSHTTPURLHandle.m \
 GSICUString.m \
 GSOrderedSet.m \
+GSOSLog.m \
 GSPrivateHash.m \
 GSQuickSort.m \
 GSRunLoopCtxt.m \
@@ -444,9 +445,10 @@ tzfile.h
 COREFOUNDATION_HEADERS = \
 CFCGTypes.h
 
-# os_unfair_lock, for code written for Apple's platforms.
+# os_unfair_lock and os_log, for code written for Apple's platforms.
 OS_HEADERS = \
-lock.h
+lock.h \
+log.h
 
 FOUNDATION_HEADERS = \
 Foundation.h \
