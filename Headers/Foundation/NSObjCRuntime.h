@@ -55,6 +55,12 @@ typedef int32_t Fixed;
 #define NS_INLINE static inline
 #endif
 
+/* Marks a variable or function that may not be used.  Apple's and the BSDs'
+   <sys/cdefs.h> define it, in just this way. */
+#if !defined(__unused)
+#define __unused __attribute__((__unused__))
+#endif
+
 /* PA HP-UX kludge.  */
 #if defined(__hppa__) && defined(__hpux__) && !defined(PRIuPTR)
 #define PRIuPTR "lu"
