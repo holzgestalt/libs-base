@@ -7202,6 +7202,27 @@ static NSFileManager *fm = nil;
   return [self rangeOfString: string].location != NSNotFound;
 }
 
+- (BOOL) localizedCaseInsensitiveContainsString: (NSString *)string
+{
+  return [self rangeOfString: string
+                     options: NSCaseInsensitiveSearch
+                       range: NSMakeRange(0, [self length])
+                      locale: [NSLocale currentLocale]].location != NSNotFound;
+}
+
+- (BOOL) localizedStandardContainsString: (NSString *)string
+{
+  return [self localizedStandardRangeOfString: string].location != NSNotFound;
+}
+
+- (NSRange) localizedStandardRangeOfString: (NSString *)string
+{
+  return [self rangeOfString: string
+                     options: NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch
+                       range: NSMakeRange(0, [self length])
+                      locale: [NSLocale currentLocale]];
+}
+
 - (void) enumerateLinesUsingBlock: (GSNSStringLineEnumerationBlock)block
 {
   NSUInteger	length;

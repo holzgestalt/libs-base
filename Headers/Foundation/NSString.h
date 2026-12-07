@@ -1151,6 +1151,30 @@ GS_EXPORT_CLASS
   */
 - (BOOL) containsString: (NSString *)string;
 
+/**
+  * Returns YES if the receiver contains string, ignoring case, in the
+  * current locale.
+  */
+- (BOOL) localizedCaseInsensitiveContainsString: (NSString *)string;
+
+#endif
+
+#if OS_API_VERSION(MAC_OS_X_VERSION_10_11,GS_API_LATEST)
+
+/**
+  * Returns YES if the receiver contains string, ignoring case and
+  * diacritics, in the current locale, as when searching in a user
+  * interface.
+  */
+- (BOOL) localizedStandardContainsString: (NSString *)string;
+
+/**
+  * Returns the range of the first occurrence of string in the receiver,
+  * ignoring case and diacritics, in the current locale, or a range with
+  * location NSNotFound.
+  */
+- (NSRange) localizedStandardRangeOfString: (NSString *)string;
+
 #endif
 
 #if OS_API_VERSION(GS_API_NONE, GS_API_NONE)
