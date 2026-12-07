@@ -702,6 +702,14 @@ GS_EXPORT_CLASS
 #define NSLocalizedStringFromTableInBundle(key, tbl, bundle, comment) \
   [bundle localizedStringForKey: (key) value: @"" table: (tbl)]
 
+/**
+ * Like <code>NSLocalizedStringFromTableInBundle</code>, but returns
+ * <code>val</code> rather than <code>key</code> when the table has no
+ * translation for <code>key</code>.
+ */
+#define NSLocalizedStringWithDefaultValue(key, tbl, bundle, val, comment) \
+  [bundle localizedStringForKey: (key) value: (val) table: (tbl)]
+
 
 #if	defined(__cplusplus)
 }
