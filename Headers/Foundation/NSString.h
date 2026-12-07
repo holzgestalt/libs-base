@@ -738,6 +738,30 @@ GS_EXPORT_CLASS
 - (NSUInteger) maximumLengthOfBytesUsingEncoding: (NSStringEncoding)encoding;
 #endif
 
+#if OS_API_VERSION(MAC_OS_X_VERSION_10_5,GS_API_LATEST)
+/** Converts the characters in aRange to encoding and writes up to
+ * maxLength bytes of the result to buffer, with no terminating nul.<br />
+ * Conversion stops before the first character (UTF-16 unit, or
+ * surrogate pair in UTF-8 and UTF-32) that does not fit, or that can
+ * not be converted (unless options contains
+ * NSStringEncodingConversionAllowLossy).<br />
+ * With a NULL buffer nothing is written and maxLength is ignored, so
+ * usedLength gives the size the whole range needs.<br />
+ * With NSStringEncodingConversionExternalRepresentation a byte order
+ * mark is written first for UTF-16 and UTF-32 without a byte order;
+ * otherwise those use the host's byte order.<br />
+ * Returns NO if no characters were converted, unless the receiver is
+ * empty.
+ */
+- (BOOL) getBytes: (void*)buffer
+	maxLength: (NSUInteger)maxLength
+       usedLength: (NSUInteger*)usedLength
+	 encoding: (NSStringEncoding)encoding
+	  options: (NSStringEncodingConversionOptions)options
+	    range: (NSRange)aRange
+   remainingRange: (NSRange*)leftover;
+#endif
+
 #endif
 - (NSUInteger) cStringLength;
 - (void) getCString: (char*)buffer;

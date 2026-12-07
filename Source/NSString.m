@@ -60,6 +60,7 @@
 #import "Foundation/NSRegularExpression.h"
 #import "Foundation/NSException.h"
 #import "Foundation/NSData.h"
+#import "Foundation/NSByteOrder.h"
 #import "Foundation/NSURL.h"
 #import "Foundation/NSMapTable.h"
 #import "Foundation/NSLocale.h"
@@ -4651,6 +4652,162 @@ enum GSStringOption {
       LEAVE_POOL
       return result;
     }
+}
+
+- (BOOL) getBytes: (void*)buffer
+	maxLength: (NSUInteger)maxLength
+       usedLength: (NSUInteger*)usedLength
+	 encoding: (NSStringEncoding)encoding
+	  options: (NSStringEncodingConversionOptions)options
+	    range: (NSRange)aRange
+   remainingRange: (NSRange*)leftover
+{
+  BOOL		lossy;
+  NSUInteger	length = [self length];
+  NSUInteger	end;
+  NSUInteger	pos;
+  NSUInteger	used = 0;
+  BOOL		pairs;
+  BOOL		result = YES;
+
+  GS_RANGE_CHECK(aRange, length);
+  lossy = (options & NSStringEncodingConversionAllowLossy) ? YES : NO;
+  pos = aRange.location;
+  end = NSMaxRange(aRange);
+  pairs = (NSUTF8StringEncoding == encoding
+    || NSUTF32StringEncoding == encoding
+    || NSUTF32BigEndianStringEncoding == encoding
+    || NSUTF32LittleEndianStringEncoding == encoding) ? YES : NO;
+
+  /* Without a byte order, UTF-16 and UTF-32 use the host's, with a
+   * byte order mark first only for an external representation.
+   */
+  if (NSUnicodeStringEncoding == encoding || NSUTF32StringEncoding == encoding)
+    {
+      BOOL	utf16 = (NSUnicodeStringEncoding == encoding) ? YES : NO;
+      BOOL	big = (NSHostByteOrder() == NS_BigEndian) ? YES : NO;
+
+      if (utf16)
+	{
+	  encoding = big ? NSUTF16BigEndianStringEncoding
+	    : NSUTF16LittleEndianStringEncoding;
+	}
+      else
+	{
+	  encoding = big ? NSUTF32BigEndianStringEncoding
+	    : NSUTF32LittleEndianStringEncoding;
+	}
+      if ((options & NSStringEncodingConversionExternalRepresentation)
+	&& pos < end)
+	{
+	  NSUInteger	size = utf16 ? 2 : 4;
+
+	  if (buffer != NULL && maxLength < size)
+	    {
+	      pos = end + 1;	/* Nothing fits: convert nothing. */
+	    }
+	  else
+	    {
+	      if (buffer != NULL)
+		{
+		  if (utf16)
+		    {
+		      uint16_t	bom = 0xFEFF;
+
+		      memcpy(buffer, &bom, size);
+		    }
+		  else
+		    {
+		      uint32_t	bom = 0xFEFF;
+
+		      memcpy(buffer, &bom, size);
+		    }
+		}
+	      used = size;
+	    }
+	}
+    }
+
+  if (pos <= end)
+    {
+      ENTER_POOL
+      /* Convert as many characters at once as could fit (each gives
+       * at least one byte), halving that on failure, down to a single
+       * character that can't be converted or doesn't fit, where
+       * conversion stops.  As on macOS, that is a UTF-16 unit, or a
+       * surrogate pair in UTF-8 and UTF-32.
+       */
+      NSUInteger	tryLength = end - pos;
+
+      while (pos < end)
+	{
+	  NSUInteger	avail = NSUIntegerMax;
+	  NSUInteger	want;
+	  NSRange	r;
+	  NSData	*d;
+
+	  if (buffer != NULL)
+	    {
+	      avail = maxLength - used;
+	      if (0 == avail)
+		{
+		  break;
+		}
+	    }
+	  want = MIN(MIN(tryLength, end - pos), avail);
+	  if (0 == want)
+	    {
+	      want = 1;
+	    }
+	  r = NSMakeRange(pos, want);
+	  if (pairs && NSMaxRange(r) < end
+	    && ([self characterAtIndex: NSMaxRange(r) - 1] & 0xFC00) == 0xD800
+	    && ([self characterAtIndex: NSMaxRange(r)] & 0xFC00) == 0xDC00)
+	    {
+	      r.length++;
+	    }
+	  d = [[self substringWithRange: r] dataUsingEncoding: encoding
+					 allowLossyConversion: lossy];
+	  if (d != nil && [d length] <= avail)
+	    {
+	      if (buffer != NULL)
+		{
+		  memcpy((char*)buffer + used, [d bytes], [d length]);
+		}
+	      used += [d length];
+	      pos = NSMaxRange(r);
+	      tryLength = end - pos;
+	    }
+	  else if (want > 1)
+	    {
+	      tryLength = want / 2;
+	    }
+	  else
+	    {
+	      break;
+	    }
+	}
+      LEAVE_POOL
+    }
+  else
+    {
+      pos = aRange.location;
+    }
+
+  if (pos == aRange.location && length > 0)
+    {
+      result = NO;
+      used = 0;
+    }
+  if (usedLength != NULL)
+    {
+      *usedLength = used;
+    }
+  if (leftover != NULL)
+    {
+      *leftover = NSMakeRange(pos, end - pos);
+    }
+  return result;
 }
 
 /**
