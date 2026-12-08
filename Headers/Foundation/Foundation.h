@@ -71,6 +71,7 @@
 #import	<Foundation/NSEnergyFormatter.h>
 #import	<Foundation/NSEnumerator.h>
 #import	<Foundation/NSError.h>
+#import	<Foundation/NSErrorRecoveryAttempting.h>
 #import	<Foundation/NSException.h>
 #import	<Foundation/NSExpression.h>
 #import <Foundation/NSExtensionContext.h>
