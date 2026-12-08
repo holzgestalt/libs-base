@@ -95,6 +95,12 @@ setupCache(void)
 }
 
 #define	CHECKKEY \
+  if (_finished) \
+    { \
+      [NSException raise: NSInvalidArchiveOperationException \
+		  format: @"%@, %@ after -finishEncoding", \
+	NSStringFromClass([self class]), NSStringFromSelector(_cmd)]; \
+    } \
   if ([aKey isKindOfClass: [NSString class]] == NO) \
     { \
       [NSException raise: NSInvalidArgumentException \
@@ -870,6 +876,12 @@ static NSDictionary *makeReference(unsigned ref)
   NSData		*data;
   NSString		*error;
 
+  /* As on macOS, finishing again does nothing. */
+  if (_finished)
+    {
+      return;
+    }
+  _finished = YES;
   [_delegate archiverWillFinish: self];
 
   final = [NSMutableDictionary new];
@@ -893,6 +905,22 @@ static NSDictionary *makeReference(unsigned ref)
               format: @"-[%@ init]: cannot use -init for initialisation",
               NSStringFromClass(c)];
   return nil;
+}
+
+- (instancetype) initRequiringSecureCoding: (BOOL)requiresSecureCoding
+{
+  self = [self initForWritingWithMutableData: [NSMutableData data]];
+  if (self != nil)
+    {
+      _requiresSecureCoding = requiresSecureCoding;
+    }
+  return self;
+}
+
+- (NSData*) encodedData
+{
+  [self finishEncoding];
+  return _data;
 }
 
 - (id) initForWritingWithMutableData: (NSMutableData*)data

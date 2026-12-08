@@ -72,6 +72,7 @@ GS_EXPORT_CLASS
   NSMutableArray	*_obj;	/* Array of objects.		*/
   NSPropertyListFormat	_format;
   BOOL _requiresSecureCoding;
+  BOOL _finished;		/* -finishEncoding was called.	*/
 #endif
 #if     GS_NONFRAGILE
 #else
@@ -210,6 +211,21 @@ GS_EXPORT_CLASS
  * data object.
  */
 - (id) initForWritingWithMutableData: (NSMutableData*)data;
+
+#if OS_API_VERSION(MAC_OS_X_VERSION_10_12,GS_API_LATEST)
+/**
+ * Initialise the receiver to encode an archive into data of its own,
+ * which -encodedData returns, requiring secure coding if
+ * requiresSecureCoding is YES.
+ */
+- (instancetype) initRequiringSecureCoding: (BOOL)requiresSecureCoding;
+
+/**
+ * Returns the encoded archive, calling -finishEncoding first if it
+ * hasn't been called.  Nothing more can be encoded after that.
+ */
+- (NSData*) encodedData;
+#endif
 
 /**
  * Returns the output format of the archived data ... this should default
