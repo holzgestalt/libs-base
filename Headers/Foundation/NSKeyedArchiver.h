@@ -474,6 +474,16 @@ GS_EXPORT_CLASS
  */
 - (id) initForReadingWithData: (NSData*)data;
 
+#if OS_API_VERSION(MAC_OS_X_VERSION_10_13,GS_API_LATEST)
+/**
+ * Initialise the receiver to decode the keyed archive in data, requiring
+ * secure coding, as on macOS.  Returns nil, with an NSCoderReadCorruptError
+ * in error, when data isn't a keyed archive.
+ */
+- (instancetype) initForReadingFromData: (NSData*)data
+				  error: (NSError**)error;
+#endif
+
 /**
  * Sets the receivers delegate.  The delegate should conform to the
  * NSObject(NSKeyedUnarchiverDelegate) informal protocol.<br />

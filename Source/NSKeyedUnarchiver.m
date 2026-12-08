@@ -1099,6 +1099,51 @@ GSNSErrorFromUnarchiverException(NSException *exception)
   return self;
 }
 
+- (instancetype) initForReadingFromData: (NSData*)data
+				  error: (NSError**)error
+{
+  NSString	*reason = nil;
+
+  if (error != NULL)
+    {
+      *error = nil;
+    }
+  NS_DURING
+    {
+      /* On an exception this has released the receiver. */
+      self = [self initForReadingWithData: data];
+    }
+  NS_HANDLER
+    {
+      self = nil;
+      reason = [localException reason];
+    }
+  NS_ENDHANDLER
+  if (self != nil
+    && ([_objects isKindOfClass: [NSArray class]] == NO
+      || [_keyMap isKindOfClass: [NSDictionary class]] == NO))
+    {
+      DESTROY(self);
+    }
+  if (nil == self)
+    {
+      if (error != NULL)
+	{
+	  if (nil == reason)
+	    {
+	      reason = @"The data is not a keyed archive";
+	    }
+	  *error = [NSError errorWithDomain: NSCocoaErrorDomain
+	    code: NSCoderReadCorruptError
+	    userInfo: [NSDictionary dictionaryWithObject: reason
+	                                          forKey: NSLocalizedDescriptionKey]];
+	}
+      return nil;
+    }
+  _requiresSecureCoding = YES;
+  return self;
+}
+
 - (void) setClass: (Class)aClass forClassName: (NSString*)aString
 {
   if (aString == nil)
