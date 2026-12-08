@@ -2030,6 +2030,41 @@ static NSUInteger	urlAlign;
   return [self _pathWithEscapes: NO];
 }
 
+/* As on macOS, a URL without a path gives NULL and one with an empty
+ * path an empty string.
+ */
+- (const char *) fileSystemRepresentation
+{
+  NSString	*path = [self path];
+
+  if (nil == path)
+    {
+      return NULL;
+    }
+  if ([path length] == 0)
+    {
+      return "";
+    }
+  return [path fileSystemRepresentation];
+}
+
+- (BOOL) getFileSystemRepresentation: (char *)buffer
+			   maxLength: (NSUInteger)maxLength
+{
+  NSString	*path = [self path];
+
+  if (nil == path || 0 == maxLength)
+    {
+      return NO;
+    }
+  if ([path length] == 0)
+    {
+      buffer[0] = '\0';
+      return YES;
+    }
+  return [path getFileSystemRepresentation: buffer maxLength: maxLength];
+}
+
 - (NSArray*) pathComponents 
 {
   return [[self path] pathComponents];

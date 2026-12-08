@@ -342,6 +342,26 @@ GS_EXPORT_CLASS
  */
 - (NSString*) path;
 
+#if OS_API_VERSION(MAC_OS_X_VERSION_10_9,GS_API_LATEST)
+/** Returns the receiver's -path as a C string for file system calls,
+ * as -[NSString fileSystemRepresentation] makes it.  It is an empty
+ * string when the path is empty and NULL when the receiver has no path.  The string lives as long as the current
+ * autorelease pool.
+ */
+#if GS_HAS_DECLARED_PROPERTIES
+@property (readonly) const char *fileSystemRepresentation;
+#else
+- (const char *) fileSystemRepresentation;
+#endif
+
+/** Copies the receiver's -path as a nul terminated C string for file
+ * system calls into buffer, which holds maxLength bytes.  Returns NO when
+ * the receiver has no path or the string doesn't fit.
+ */
+- (BOOL) getFileSystemRepresentation: (char *)buffer
+			   maxLength: (NSUInteger)maxLength;
+#endif
+
 #if OS_API_VERSION(MAC_OS_X_VERSION_10_6,GS_API_LATEST) 
 /** Returns thepath components of the receiver.<br />
  * See [NSString-pathComponents].
