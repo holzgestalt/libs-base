@@ -155,6 +155,23 @@ extern "C" {
 #define NS_ENUM(...) _GS_GET_ENUM_MACRO(__VA_ARGS__,_GS_NAMED_ENUM,_GS_ANON_ENUM)(__VA_ARGS__)
 
 /*
+ * An NS_ENUM whose set of values never grows:
+ *   typedef NS_CLOSED_ENUM(uint8_t, GSOrientation) { ... };
+ * Swift imports it as a frozen enum, whose switches need no default case.
+ */
+#if __has_attribute(enum_extensibility)
+#  define _GS_CLOSED_ENUM_ATTRIBUTE __attribute__((enum_extensibility(closed)))
+#else
+#  define _GS_CLOSED_ENUM_ATTRIBUTE
+#endif
+#if (__has_feature(objc_fixed_enum) || (__cplusplus && (__cplusplus > 199711L) && __has_extension(cxx_strong_enums)))
+#  define NS_CLOSED_ENUM(ty, name) \
+     enum _GS_CLOSED_ENUM_ATTRIBUTE name : ty name; enum _GS_CLOSED_ENUM_ATTRIBUTE name : ty
+#else
+#  define NS_CLOSED_ENUM(ty, name) NS_ENUM(ty, name)
+#endif
+
+/*
  * Mark a typedef whose values are global constants, such as
  *   typedef NSString *GSCompositingOperation NS_TYPED_ENUM;
  * Swift imports it as a struct: a closed set of values with NS_TYPED_ENUM,
