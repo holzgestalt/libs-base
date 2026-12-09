@@ -250,6 +250,44 @@ extern "C" {
 #endif
 
 /*
+ * Import a declaration into Swift under a name starting with two
+ * underscores, for a Swift overlay to wrap (NS_REFINED_FOR_SWIFT), or not
+ * at all (NS_SWIFT_UNAVAILABLE).
+ */
+#ifndef NS_REFINED_FOR_SWIFT
+#  if __has_attribute(swift_private)
+#    define NS_REFINED_FOR_SWIFT __attribute__((swift_private))
+#  else
+#    define NS_REFINED_FOR_SWIFT
+#  endif
+#endif
+#ifndef NS_SWIFT_UNAVAILABLE
+#  if __has_feature(attribute_availability_swift)
+#    define NS_SWIFT_UNAVAILABLE(_msg) \
+  __attribute__((availability(swift, unavailable, message=_msg)))
+#  else
+#    define NS_SWIFT_UNAVAILABLE(_msg)
+#  endif
+#endif
+
+/*
+ * How Swift concurrency sees a declaration: isolated to the main actor,
+ * Sendable or not, or nonisolated.
+ */
+#if __has_attribute(swift_attr)
+#  define NS_SWIFT_MAIN_ACTOR __attribute__((swift_attr("@MainActor")))
+#  define NS_SWIFT_SENDABLE __attribute__((swift_attr("@Sendable")))
+#  define NS_SWIFT_NONSENDABLE __attribute__((swift_attr("@_nonSendable")))
+#  define NS_SWIFT_NONISOLATED __attribute__((swift_attr("nonisolated")))
+#else
+#  define NS_SWIFT_MAIN_ACTOR
+#  define NS_SWIFT_SENDABLE
+#  define NS_SWIFT_NONSENDABLE
+#  define NS_SWIFT_NONISOLATED
+#endif
+#define NS_SWIFT_UI_ACTOR NS_SWIFT_MAIN_ACTOR
+
+/*
  * How Swift imports a method with a completion handler as an async
  * function: NS_SWIFT_DISABLE_ASYNC imports it only with its handler,
  * NS_SWIFT_ASYNC(index) names the handler's parameter (counted from 1),
@@ -275,6 +313,12 @@ extern "C" {
   __attribute__((swift_async_error(zero_argument, _index)))
 #else
 #  define NS_SWIFT_ASYNC_THROWS_ON_FALSE(_index)
+#endif
+#if __has_attribute(swift_async)
+#  define NS_REFINED_FOR_SWIFT_ASYNC(_index) \
+  __attribute__((swift_async(swift_private, _index)))
+#else
+#  define NS_REFINED_FOR_SWIFT_ASYNC(_index)
 #endif
 
 /*
