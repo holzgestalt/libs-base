@@ -208,3 +208,35 @@ extension Set: _ObjectiveCBridgeable {
     return _bridge(source, force: true)!
   }
 }
+
+// AnyHashable, the key of a dictionary and the element of a set from
+// Objective-C, as NSObject. The compiler also takes the C type of
+// [AnyHashable: Any] and Set<AnyHashable> in a method's signature from
+// this: without it, it crashes. An NSString key comes back as a String.
+extension AnyHashable: _ObjectiveCBridgeable {
+  public func _bridgeToObjectiveC() -> NSObject {
+    return _bridgeAnythingToObjectiveC(base) as! NSObject
+  }
+
+  private static func _bridge(_ source: NSObject) -> AnyHashable {
+    if let string = source as? NSString {
+      return AnyHashable(String._unconditionallyBridgeFromObjectiveC(string))
+    }
+    return AnyHashable(source)
+  }
+
+  public static func _forceBridgeFromObjectiveC(_ source: NSObject, result: inout AnyHashable?) {
+    result = _bridge(source)
+  }
+
+  public static func _conditionallyBridgeFromObjectiveC(
+    _ source: NSObject, result: inout AnyHashable?
+  ) -> Bool {
+    result = _bridge(source)
+    return true
+  }
+
+  public static func _unconditionallyBridgeFromObjectiveC(_ source: NSObject?) -> AnyHashable {
+    return _bridge(source!)
+  }
+}
