@@ -72,7 +72,7 @@ extern "C" {
  * superclass of the receiver's class, ignoring proxies, then use
  * "class_getSuperclass(object_getClass())".
  */
-- (Class _Nullable) superclass;
+@property (readonly) Class _Nullable superclass;
 
 /**
  * Returns whether the receiver is equal to the argument.  Defining equality is
@@ -130,7 +130,7 @@ extern "C" {
  * be constant after the object's creation, or that the object may not be
  * modified while stored in an unordered collection.
  */
-- (NSUInteger) hash;
+@property (readonly) NSUInteger hash;
 
 /**
  * Returns the receiver.  In a proxy, this may (but is not required to) return
@@ -219,7 +219,7 @@ extern "C" {
  * Returns the description of the object.  This is used by the %@ format
  * specifier in strings.
  */
-- (NSString*) description;
+@property (readonly, copy) NSString *description;
 
 /**
  * Returns the zone of the object.
@@ -398,7 +398,7 @@ GS_EXPORT_CLASS GS_ROOT_CLASS
 - (id) mutableCopy;
 - (id) replacementObjectForArchiver: (NSArchiver*)anArchiver;
 - (id) replacementObjectForCoder: (NSCoder*)anEncoder;
-- (Class _Nullable) superclass;
++ (Class _Nullable) superclass;
 #if OS_API_VERSION(MAC_OS_X_VERSION_10_5, GS_API_LATEST)
 /**
  * This method will be called when attempting to send a message a class that

@@ -1,0 +1,4 @@
+module _ObjectiveCRuntime [system] {
+  header "ObjectiveCRuntime.h"
+  export *
+}

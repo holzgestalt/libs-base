@@ -64,15 +64,16 @@ enum {
 };
 typedef NSUInteger NSKeyValueSetMutationKind;
 
+#if OS_API_VERSION(MAC_OS_X_VERSION_10_12,GS_API_LATEST)
+typedef NSString *NSKeyValueChangeKey;
+#endif
+
 GS_EXPORT NSString *const NSKeyValueChangeIndexesKey;
 GS_EXPORT NSString *const NSKeyValueChangeKindKey;
 GS_EXPORT NSString *const NSKeyValueChangeNewKey;
 GS_EXPORT NSString *const NSKeyValueChangeOldKey;
 #if OS_API_VERSION(MAC_OS_X_VERSION_10_5,GS_API_LATEST)
 GS_EXPORT NSString *const NSKeyValueChangeNotificationIsPriorKey;
-#endif
-#if OS_API_VERSION(MAC_OS_X_VERSION_10_12,GS_API_LATEST)
-typedef NSString *NSKeyValueChangeKey;
 #endif
 
 /* Given that the receiver has been registered as an observer

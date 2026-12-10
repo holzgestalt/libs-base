@@ -451,6 +451,8 @@ lock.h \
 log.h
 
 FOUNDATION_HEADERS = \
+module.modulemap \
+Foundation.apinotes \
 Foundation.h \
 FoundationErrors.h \
 FoundationLegacySwiftCompatibility.h \

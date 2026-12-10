@@ -42,8 +42,6 @@ extern "C" {
 @class NSLock;
 @class NSOperationQueue;
 
-typedef NSString* NSNotificationName;
-
 GS_EXPORT_CLASS
 @interface NSNotification : NSObject <NSCopying, NSCoding>
 

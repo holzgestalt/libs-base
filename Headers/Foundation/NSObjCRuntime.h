@@ -452,6 +452,12 @@ DEFINE_BLOCK_TYPE(NSComparator, NSComparisonResult, id, id);
  * Declare NSExceptionName
  */
 typedef NSString* NSExceptionName;
+
+/**
+ * The name of a notification.  Declared here, as on macOS, so that the
+ * headers before NSNotification.h can declare their notifications with it.
+ */
+typedef NSString* NSNotificationName;
   
 #if	defined(__cplusplus)
 }

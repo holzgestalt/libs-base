@@ -1,0 +1,148 @@
+# Properties Swift/generate-foundation-overlay.py leaves out of
+# GeneratedProperties.swift because they don't compile against GNUstep,
+# mostly for types GNUstep or FoundationEssentials lack.  The script adds
+# to this list; remove a line to try a property again.
+NSArray.description  # overriding declaration requires an 'override' keyword
+NSBackgroundActivityScheduler.qualityOfService  # cannot find type 'QualityOfService' in scope
+NSBundle.executableArchitectures  # cannot convert return expression of type '[Any]?' to return type '[NSNumber]?'
+NSByteCountFormatter.allowedUnits  # 'Units' is not a member type of class 'Foundation.ByteCountFormatter'
+NSByteCountFormatter.countStyle  # 'CountStyle' is not a member type of class 'Foundation.ByteCountFormatter'
+NSByteCountFormatter.formattingContext  # 'Context' is not a member type of class 'Foundation.Formatter'
+NSCache.countLimit  # extension of a generic Objective-C class cannot access the class's generic parameters at runtime
+NSCache.evictsObjectsWithDiscardedContent  # extension of a generic Objective-C class cannot access the class's generic parameters at runtime
+NSCache.name  # extension of a generic Objective-C class cannot access the class's generic parameters at runtime
+NSCache.totalCostLimit  # extension of a generic Objective-C class cannot access the class's generic parameters at runtime
+NSCachedURLResponse.storagePolicy  # 'StoragePolicy' is not a member type of class 'Foundation.URLCache'
+NSCalendar.autoupdatingCurrentCalendar  # cannot convert return expression of type 'NSCalendar' to return type 'Calendar'
+NSCalendar.currentCalendar  # cannot convert return expression of type 'NSCalendar' to return type 'Calendar'
+NSCalendar.locale  # cannot convert return expression of type 'NSLocale?' to return type 'Locale?'
+NSCalendar.timeZone  # cannot convert return expression of type 'NSTimeZone' to return type 'TimeZone'
+NSCharacterSet.URLFragmentAllowedCharacterSet  # cannot find type 'CharacterSet' in scope
+NSCharacterSet.URLHostAllowedCharacterSet  # cannot find type 'CharacterSet' in scope
+NSCharacterSet.URLPasswordAllowedCharacterSet  # cannot find type 'CharacterSet' in scope
+NSCharacterSet.URLPathAllowedCharacterSet  # cannot find type 'CharacterSet' in scope
+NSCharacterSet.URLQueryAllowedCharacterSet  # cannot find type 'CharacterSet' in scope
+NSCharacterSet.URLUserAllowedCharacterSet  # cannot find type 'CharacterSet' in scope
+NSCharacterSet.alphanumericCharacterSet  # cannot find type 'CharacterSet' in scope
+NSCharacterSet.capitalizedLetterCharacterSet  # cannot find type 'CharacterSet' in scope
+NSCharacterSet.controlCharacterSet  # cannot find type 'CharacterSet' in scope
+NSCharacterSet.decimalDigitCharacterSet  # cannot find type 'CharacterSet' in scope
+NSCharacterSet.decomposableCharacterSet  # cannot find type 'CharacterSet' in scope
+NSCharacterSet.illegalCharacterSet  # cannot find type 'CharacterSet' in scope
+NSCharacterSet.invertedSet  # cannot find type 'CharacterSet' in scope
+NSCharacterSet.letterCharacterSet  # cannot find type 'CharacterSet' in scope
+NSCharacterSet.lowercaseLetterCharacterSet  # cannot find type 'CharacterSet' in scope
+NSCharacterSet.newlineCharacterSet  # cannot find type 'CharacterSet' in scope
+NSCharacterSet.nonBaseCharacterSet  # cannot find type 'CharacterSet' in scope
+NSCharacterSet.punctuationCharacterSet  # cannot find type 'CharacterSet' in scope
+NSCharacterSet.symbolCharacterSet  # cannot find type 'CharacterSet' in scope
+NSCharacterSet.uppercaseLetterCharacterSet  # cannot find type 'CharacterSet' in scope
+NSCharacterSet.whitespaceAndNewlineCharacterSet  # cannot find type 'CharacterSet' in scope
+NSCharacterSet.whitespaceCharacterSet  # cannot find type 'CharacterSet' in scope
+NSComparisonPredicate.comparisonPredicateModifier  # 'Modifier' is not a member type of class 'Foundation.NSComparisonPredicate'
+NSComparisonPredicate.options  # 'Options' is not a member type of class 'Foundation.NSComparisonPredicate'
+NSComparisonPredicate.predicateOperatorType  # 'Operator' is not a member type of class 'Foundation.NSComparisonPredicate'
+NSCompoundPredicate.compoundPredicateType  # 'LogicalType' is not a member type of class 'Foundation.NSCompoundPredicate'
+NSData.description  # overriding declaration requires an 'override' keyword
+NSDate.description  # overriding declaration requires an 'override' keyword
+NSDate.distantFuture  # 'Self' is not implicitly convertible to 'Date'; did you mean to use 'as' to explicitly convert?
+NSDate.distantPast  # 'Self' is not implicitly convertible to 'Date'; did you mean to use 'as' to explicitly convert?
+NSDate.now  # 'Self' is not implicitly convertible to 'Date'; did you mean to use 'as' to explicitly convert?
+NSDateComponents.calendar  # cannot convert return expression of type 'NSCalendar?' to return type 'Calendar?'
+NSDateComponents.timeZone  # cannot convert return expression of type 'NSTimeZone?' to return type 'TimeZone?'
+NSDateComponentsFormatter.allowedUnits  # 'Unit' is not a member type of class 'Foundation.NSCalendar'
+NSDateComponentsFormatter.calendar  # cannot convert return expression of type 'NSCalendar?' to return type 'Calendar?'
+NSDateComponentsFormatter.formattingContext  # 'Context' is not a member type of class 'Foundation.Formatter'
+NSDateComponentsFormatter.unitsStyle  # 'UnitsStyle' is not a member type of class 'Foundation.DateComponentsFormatter'
+NSDateComponentsFormatter.zeroFormattingBehavior  # 'ZeroFormattingBehavior' is not a member type of class 'Foundation.DateComponentsFormatter'
+NSDateFormatter.calendar  # cannot convert return expression of type 'NSCalendar?' to return type 'Calendar?'
+NSDateFormatter.dateStyle  # 'Style' is not a member type of class 'Foundation.DateFormatter'
+NSDateFormatter.defaultFormatterBehavior  # 'Behavior' is not a member type of class 'Foundation.DateFormatter'
+NSDateFormatter.formatterBehavior  # 'Behavior' is not a member type of class 'Foundation.DateFormatter'
+NSDateFormatter.locale  # cannot convert return expression of type 'NSLocale?' to return type 'Locale?'
+NSDateFormatter.timeStyle  # 'Style' is not a member type of class 'Foundation.DateFormatter'
+NSDateFormatter.timeZone  # cannot convert return expression of type 'NSTimeZone?' to return type 'TimeZone?'
+NSDateIntervalFormatter.calendar  # cannot convert return expression of type 'NSCalendar?' to return type 'Calendar?'
+NSDateIntervalFormatter.dateStyle  # 'Style' is not a member type of class 'Foundation.DateIntervalFormatter'
+NSDateIntervalFormatter.locale  # cannot convert return expression of type 'NSLocale?' to return type 'Locale?'
+NSDateIntervalFormatter.timeStyle  # 'Style' is not a member type of class 'Foundation.DateIntervalFormatter'
+NSDateIntervalFormatter.timeZone  # cannot convert return expression of type 'NSTimeZone?' to return type 'TimeZone?'
+NSDecimalNumber.decimalValue  # cannot convert return expression of type 'NSDecimal' to return type 'Decimal'
+NSDictionary.description  # overriding declaration requires an 'override' keyword
+NSEnergyFormatter.unitStyle  # 'UnitStyle' is not a member type of class 'Foundation.Formatter'
+NSExpression.expressionType  # 'ExpressionType' is not a member type of class 'Foundation.NSExpression'
+NSExtensionItem.attachments  # cannot convert return expression of type '[Any]?' to return type '[NSItemProvider]?'
+NSFileVersion.originatorNameComponents  # cannot find type 'PersonNameComponents' in scope
+NSHTTPCookieStorage.cookieAcceptPolicy  # 'AcceptPolicy' is not a member type of class 'Foundation.HTTPCookie'
+NSHashTable.allObjects  # cannot find type 'ObjectType' in scope
+NSHashTable.anyObject  # cannot find type 'ObjectType' in scope
+NSHashTable.count  # extension of a generic Objective-C class cannot access the class's generic parameters at runtime
+NSHashTable.setRepresentation  # extension of a generic Objective-C class cannot access the class's generic parameters at runtime
+NSISO8601DateFormatter.formatOptions  # 'Options' is not a member type of class 'Foundation.ISO8601DateFormatter'
+NSISO8601DateFormatter.timeZone  # cannot convert return expression of type 'NSTimeZone?' to return type 'TimeZone?'
+NSItemProvider.previewImageHandler  # 'LoadHandler' is not a member type of class 'Foundation.NSItemProvider'
+NSKeyedArchiver.outputFormat  # 'PropertyListFormat' is not a member type of class 'Foundation.PropertyListSerialization'
+NSKeyedArchiver.requiresSecureCoding  # overriding declaration requires an 'override' keyword
+NSKeyedUnarchiver.requiresSecureCoding  # overriding declaration requires an 'override' keyword
+NSLengthFormatter.unitStyle  # 'UnitStyle' is not a member type of class 'Foundation.Formatter'
+NSLocale.autoupdatingCurrentLocale  # cannot convert return expression of type 'NSLocale' to return type 'Locale'
+NSLocale.currentLocale  # cannot convert return expression of type 'Self' to return type 'Locale'
+NSLocale.exemplarCharacterSet  # cannot find type 'CharacterSet' in scope
+NSLocale.systemLocale  # cannot convert return expression of type 'Self' to return type 'Locale'
+NSMapTable.count  # extension of a generic Objective-C class cannot access the class's generic parameters at runtime
+NSMassFormatter.unitStyle  # 'UnitStyle' is not a member type of class 'Foundation.Formatter'
+NSMeasurementFormatter.locale  # cannot convert return expression of type 'NSLocale?' to return type 'Locale?'
+NSMeasurementFormatter.unitOptions  # 'UnitOptions' is not a member type of class 'Foundation.MeasurementFormatter'
+NSMeasurementFormatter.unitStyle  # 'UnitStyle' is not a member type of class 'Foundation.Formatter'
+NSMetadataQuery.groupedResults  # cannot convert return expression of type '[Any]' to return type '[NSMetadataQueryResultGroup]'
+NSMetadataQuery.sortDescriptors  # cannot convert return expression of type '[Any]' to return type '[NSSortDescriptor]'
+NSMetadataQuery.valueLists  # cannot convert return expression of type '[AnyHashable : Any]' to return type '[String : [NSMetadataQueryAttributeValueTuple]]'
+NSNumber.decimalValue  # cannot convert return expression of type 'NSDecimal' to return type 'Decimal'
+NSNumberFormatter.formatterBehavior  # 'Behavior' is not a member type of class 'Foundation.NumberFormatter'
+NSNumberFormatter.locale  # cannot convert return expression of type 'NSLocale?' to return type 'Locale?'
+NSNumberFormatter.numberStyle  # 'Style' is not a member type of class 'Foundation.NumberFormatter'
+NSNumberFormatter.paddingPosition  # 'PadPosition' is not a member type of class 'Foundation.NumberFormatter'
+NSNumberFormatter.roundingMode  # 'RoundingMode' is not a member type of class 'Foundation.NumberFormatter'
+NSOperation.queuePriority  # 'QueuePriority' is not a member type of class 'Foundation.Operation'
+NSOrderedSet.description  # overriding declaration requires an 'override' keyword
+NSPersonNameComponents.phoneticRepresentation  # cannot find type 'PersonNameComponents' in scope
+NSPersonNameComponentsFormatter.style  # 'Style' is not a member type of class 'Foundation.PersonNameComponentsFormatter'
+NSPointerFunctions.acquireFunction  # cannot convert return expression of type '(@convention(c) (UnsafeRawPointer?, (@convention(c) (UnsafeRawPointer?) -> Int)?, ObjCBool) -> UnsafeMutableRawPointer?)?' to return type '((UnsafeRawPointer, ((UnsafeRawPointer) -> Int)?, ObjCBool) -> UnsafeMutableRawPointer)?'
+NSPointerFunctions.descriptionFunction  # cannot convert value of type '((UnsafeRawPointer) -> String?)?' to expected argument type '(@convention(c) (UnsafeRawPointer?) -> String?)?'
+NSPointerFunctions.hashFunction  # cannot convert return expression of type '(@convention(c) (UnsafeRawPointer?, (@convention(c) (UnsafeRawPointer?) -> Int)?) -> Int)?' to return type '((UnsafeRawPointer, ((UnsafeRawPointer) -> Int)?) -> Int)?'
+NSPointerFunctions.isEqualFunction  # cannot convert return expression of type '(@convention(c) (UnsafeRawPointer?, UnsafeRawPointer?, (@convention(c) (UnsafeRawPointer?) -> Int)?) -> ObjCBool)?' to return type '((UnsafeRawPointer, UnsafeRawPointer, ((UnsafeRawPointer) -> Int)?) -> ObjCBool)?'
+NSPointerFunctions.relinquishFunction  # cannot convert return expression of type '(@convention(c) (UnsafeRawPointer?, (@convention(c) (UnsafeRawPointer?) -> Int)?) -> Void)?' to return type '((UnsafeRawPointer, ((UnsafeRawPointer) -> Int)?) -> Void)?'
+NSPointerFunctions.sizeFunction  # cannot convert value of type '((UnsafeRawPointer) -> Int)?' to expected argument type '(@convention(c) (UnsafeRawPointer?) -> Int)?'
+NSProcessInfo.arguments  # cannot convert return expression of type '[Any]' to return type '[String]'
+NSProcessInfo.environment  # cannot convert return expression of type '[AnyHashable : Any]' to return type '[String : String]'
+NSProxy.description  # cannot find '__gs_description' in scope
+NSScanner.charactersToBeSkipped  # cannot find type 'CharacterSet' in scope
+NSScanner.locale  # cannot convert value of type 'Any?' to expected argument type '[AnyHashable : Any]?'
+NSSet.description  # overriding declaration requires an 'override' keyword
+NSStream.streamError  # cannot convert return expression of type 'NSError?' to return type '(any Error)?'
+NSStream.streamStatus  # 'Status' is not a member type of class 'Foundation.Stream'
+NSString.description  # overriding declaration requires an 'override' keyword
+NSString.hash  # overriding declaration requires an 'override' keyword
+NSTask.terminationReason  # 'TerminationReason' is not a member type of class 'Foundation.Process'
+NSTimeZone.defaultTimeZone  # cannot convert return expression of type 'NSTimeZone' to return type 'TimeZone'
+NSTimeZone.localTimeZone  # cannot convert return expression of type 'NSTimeZone' to return type 'TimeZone'
+NSTimeZone.systemTimeZone  # cannot convert return expression of type 'NSTimeZone' to return type 'TimeZone'
+NSURLAuthenticationChallenge.error  # cannot convert return expression of type 'NSError?' to return type '(any Error)?'
+NSURLComponents.percentEncodedQueryItems  # cannot convert return expression of type '[NSURLQueryItem]?' to return type '[URLQueryItem]?'
+NSURLComponents.queryItems  # cannot convert return expression of type '[NSURLQueryItem]?' to return type '[URLQueryItem]?'
+NSURLCredential.persistence  # 'Persistence' is not a member type of class 'Foundation.URLCredential'
+NSURLDownload.request  # cannot find type 'URLRequest' in scope
+NSURLProtocol.request  # cannot find type 'URLRequest' in scope
+NSURLRequest.cachePolicy  # 'CachePolicy' is not a member type of class 'Foundation.NSURLRequest'
+NSURLSessionConfiguration.HTTPCookieAcceptPolicy  # 'AcceptPolicy' is not a member type of class 'Foundation.HTTPCookie'
+NSURLSessionConfiguration.requestCachePolicy  # 'CachePolicy' is not a member type of class 'Foundation.NSURLRequest'
+NSURLSessionTask.currentRequest  # cannot find type 'URLRequest' in scope
+NSURLSessionTask.error  # cannot convert return expression of type 'NSError?' to return type '(any Error)?'
+NSURLSessionTask.originalRequest  # cannot find type 'URLRequest' in scope
+NSURLSessionTask.progress  # cannot find '__gs_progress' in scope
+NSURLSessionTask.state  # 'State' is not a member type of class 'Foundation.URLSessionTask'
+NSXMLDTDNode.DTDKind  # instance method 'DTDKind()' is not a member type of 'XMLDTDNode'
+NSXMLDocument.documentContentKind  # 'ContentKind' is not a member type of class 'Foundation.XMLDocument'
+NSXMLNode.kind  # 'Kind' is not a member type of class 'Foundation.XMLNode'
+NSXMLParser.parserError  # cannot convert return expression of type 'NSError?' to return type '(any Error)?'
+NSXPCConnection.auditSessionIdentifier  # cannot find type 'au_asid_t' in scope

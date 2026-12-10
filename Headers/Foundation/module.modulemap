@@ -1,0 +1,6 @@
+module Foundation [system] {
+  requires objc
+  header "Foundation.h"
+  export *
+  link "gnustep-base"
+}
