@@ -593,6 +593,8 @@ GS_DECLARE NSString* const NSLocalizedDescriptionKey = @"NSLocalizedDescriptionK
 GS_DECLARE NSString* const NSStringEncodingErrorKey = @"NSStringEncodingErrorKey";
 GS_DECLARE NSString* const NSURLErrorKey = @"NSURLErrorKey";
 GS_DECLARE NSString* const NSUnderlyingErrorKey = @"NSUnderlyingErrorKey";
+GS_DECLARE NSErrorUserInfoKey const NSMultipleUnderlyingErrorsKey =
+  @"NSMultipleUnderlyingErrorsKey";
 
 GS_DECLARE NSString* const NSLocalizedFailureReasonErrorKey = @"NSLocalizedFailureReasonErrorKey";
 GS_DECLARE NSString* const NSLocalizedRecoveryOptionsErrorKey = @"NSLocalizedRecoveryOptionsErrorKey";

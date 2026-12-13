@@ -54,6 +54,13 @@ GS_EXPORT NSString* const NSLocalizedDescriptionKey;
  */
 GS_EXPORT NSString* const NSUnderlyingErrorKey;
 
+#if OS_API_VERSION(110300, GS_API_LATEST) /* macOS 11.3 */
+/**
+ * Key for an array of underlying NSError objects in the user info dictionary.
+ */
+GS_EXPORT NSErrorUserInfoKey const NSMultipleUnderlyingErrorsKey;
+#endif
+
 #if	OS_API_VERSION(MAC_OS_X_VERSION_10_4,GS_API_LATEST)
 /**
  * This key can be used to store the file path of a resource involved
