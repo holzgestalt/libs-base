@@ -130,17 +130,26 @@ extern "C" {
 #endif
 
 
+/* Match the Clang importer attributes for open and closed NS_ENUMs. */
+#if __has_attribute(enum_extensibility)
+#  define _GS_OPEN_ENUM_ATTRIBUTE __attribute__((enum_extensibility(open)))
+#  define _GS_CLOSED_ENUM_ATTRIBUTE __attribute__((enum_extensibility(closed)))
+#else
+#  define _GS_OPEN_ENUM_ATTRIBUTE
+#  define _GS_CLOSED_ENUM_ATTRIBUTE
+#endif
+
 /*
  * We can have strongly typed enums in C++11 mode or when the objc_fixed_enum
- * feature is availble.
+ * feature is available.
  */
 #if (__has_feature(objc_fixed_enum) || (__cplusplus && (__cplusplus > 199711L) && __has_extension(cxx_strong_enums)))
-#  define _GS_NAMED_ENUM(ty, name) enum name : ty name; enum name : ty
-#  define _GS_ANON_ENUM(ty) enum : ty
+#  define _GS_NAMED_ENUM(ty, name) enum _GS_OPEN_ENUM_ATTRIBUTE name : ty name; enum name : ty
+#  define _GS_ANON_ENUM(ty) enum _GS_OPEN_ENUM_ATTRIBUTE : ty
 #  if __cplusplus
 #    define NS_OPTIONS(ty,name) ty name; enum : ty
 #  else
-#    define NS_OPTIONS(ty,name) NS_ENUM(ty,name)
+#    define NS_OPTIONS(ty,name) enum name : ty name; enum name : ty
 #  endif
 #else // this provides less information, but works with older compilers
 #  define _GS_NAMED_ENUM(ty, name) ty name; enum
@@ -159,11 +168,6 @@ extern "C" {
  *   typedef NS_CLOSED_ENUM(uint8_t, GSOrientation) { ... };
  * Swift imports it as a frozen enum, whose switches need no default case.
  */
-#if __has_attribute(enum_extensibility)
-#  define _GS_CLOSED_ENUM_ATTRIBUTE __attribute__((enum_extensibility(closed)))
-#else
-#  define _GS_CLOSED_ENUM_ATTRIBUTE
-#endif
 #if (__has_feature(objc_fixed_enum) || (__cplusplus && (__cplusplus > 199711L) && __has_extension(cxx_strong_enums)))
 #  define NS_CLOSED_ENUM(ty, name) \
      enum _GS_CLOSED_ENUM_ATTRIBUTE name : ty name; enum _GS_CLOSED_ENUM_ATTRIBUTE name : ty
