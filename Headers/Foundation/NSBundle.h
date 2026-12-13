@@ -109,6 +109,7 @@ GS_EXPORT NSString* const NSLoadedClasses;
    </p>
 */
 GS_EXPORT_CLASS
+NS_SWIFT_SENDABLE
 @interface NSBundle : NSObject
 {
 #if	GS_EXPOSE(NSBundle)

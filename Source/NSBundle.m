@@ -176,6 +176,10 @@ altLang(NSString *full)
       NSString  *region = nil;
       NSRange   r;
 
+#ifdef __ANDROID__
+      /* Android installs its language tables after the class is initialized. */
+      GS_MUTEX_LOCK(_localizationsLock);
+#endif
       alias = [langAliases objectForKey: full];
       if (nil == alias)
         {
@@ -198,6 +202,11 @@ altLang(NSString *full)
               canon = full;
             }
         }
+#ifdef __ANDROID__
+      alias = AUTORELEASE(RETAIN(alias));
+      canon = AUTORELEASE(RETAIN(canon));
+      GS_MUTEX_UNLOCK(_localizationsLock);
+#endif
 
       if ((r = [full rangeOfString: @"-"]).length > 1)
         {
@@ -288,12 +297,28 @@ static NSString		*_mainBundlePath = nil;
 */
 static NSBundle		*_loadingBundle = nil;
 static NSBundle		*_gnustep_bundle = nil;
+/* Protects the bundle registries, bundle loading state and framework metadata. */
 static NSRecursiveLock	*load_lock = nil;
 static BOOL		_strip_after_loading = NO;
 
 /* List of framework linked in the _loadingBundle */
 static NSMutableArray	*_loadingFrameworks = nil;
 static NSString         *_currentFrameworkName = nil;
+
+/* Take a snapshot before using the version to construct a path. */
+static NSString *
+bundleFrameworkVersion(NSBundle *bundle, NSString *fallback)
+{
+  NSString *version = nil;
+
+  [load_lock lock];
+  if (bundle->_bundleType == NSBUNDLE_FRAMEWORK)
+    {
+      version = AUTORELEASE(RETAIN(bundle->_frameworkVersion)) ?: fallback;
+    }
+  [load_lock unlock];
+  return version;
+}
 
 static NSString	*gnustep_target_dir =
 #ifdef GNUSTEP_TARGET_DIR
@@ -321,7 +346,6 @@ static NSString	*library_combo =
 #endif
 
 #ifdef __ANDROID__
-static jobject _jassetManager = NULL;
 static AAssetManager *_assetManager = NULL;
 #endif
 
@@ -502,10 +526,10 @@ GSPrivateExecutablePath()
   static NSString	*executablePath = nil;
   static BOOL		beenHere = NO;
 
-  if (beenHere == NO)
+  if (__atomic_load_n(&beenHere, __ATOMIC_ACQUIRE) == NO)
     {
       [load_lock lock];
-      if (beenHere == NO)
+      if (__atomic_load_n(&beenHere, __ATOMIC_RELAXED) == NO)
 	{
 	  NSString *err;
 
@@ -544,7 +568,7 @@ GSPrivateExecutablePath()
 	      fprintf(stderr, "AbsolutePathOfExecutable() %s\n",
 		[err UTF8String]);
 	    }
-	  beenHere = YES;
+	  __atomic_store_n(&beenHere, YES, __ATOMIC_RELEASE);
 	}
       [load_lock unlock];
       NSCAssert(executablePath != nil, NSInternalInconsistencyException);
@@ -1200,6 +1224,7 @@ _find_paths(NSString *rootPath, NSString *subPath, NSString *localization)
    disk to those framework bundles.
 
 */
+/* The caller holds load_lock. */
 + (NSBundle*) _addFrameworkFromClass: (Class)frameworkClass
 {
   NSBundle	*bundle = nil;
@@ -1382,11 +1407,9 @@ _find_paths(NSString *rootPath, NSString *subPath, NSString *localization)
 	    }
 	}
 
-      [load_lock lock];
       if (bundle == nil)
 	{
           NSMapInsert(_byClass, frameworkClass, [NSNull null]);
-          [load_lock unlock];
 	  NSWarnMLog (@"Could not find framework %@ in any standard location",
 	    name);
 	  return nil;
@@ -1395,14 +1418,13 @@ _find_paths(NSString *rootPath, NSString *subPath, NSString *localization)
         {
           bundle->_principalClass = frameworkClass;
           NSMapInsert(_byClass, frameworkClass, bundle);
-          [load_lock unlock];
         }
 
       bundle->_bundleType = NSBUNDLE_FRAMEWORK;
       bundle->_codeLoaded = YES;
       /* frameworkVersion is something like 'A'.  */
-      bundle->_frameworkVersion = RETAIN([frameworkClass frameworkVersion]);
-      bundle->_bundleClasses = RETAIN([NSMutableArray arrayWithCapacity: 2]);
+      ASSIGNCOPY(bundle->_frameworkVersion, [frameworkClass frameworkVersion]);
+      ASSIGN(bundle->_bundleClasses, [NSMutableArray arrayWithCapacity: 2]);
 
       /* A NULL terminated list of class names - the classes contained
 	 in the framework.  */
@@ -1687,7 +1709,9 @@ GSPrivateResourcePath(NSString *name, NSString *extension, NSString *rootPath,
 
   if (nil == rootPath)
     {
+      [load_lock lock];
       rootPath = _find_main_bundle_path();
+      [load_lock unlock];
     }
   if (name == nil)
     {
@@ -1799,7 +1823,9 @@ loadLanguageMaps(void)
       d = [[NSDictionary alloc] initWithContentsOfFile: file];
       if ([d count] > 0)
 	{
+	  GS_MUTEX_LOCK(_localizationsLock);
 	  ASSIGN(langAliases, d);
+	  GS_MUTEX_UNLOCK(_localizationsLock);
 	}
       [d release];
     }
@@ -1817,10 +1843,25 @@ loadLanguageMaps(void)
       d = [[NSDictionary alloc] initWithContentsOfFile: file];
       if ([d count] > 0)
 	{
+	  GS_MUTEX_LOCK(_localizationsLock);
 	  ASSIGN(langCanonical, d);
+	  GS_MUTEX_UNLOCK(_localizationsLock);
 	}
       [d release];
     }
+}
+
+static NSString *
+bundleExecutableName(NSBundle *bundle)
+{
+  NSDictionary *info = [bundle infoDictionary];
+  NSString *name = [info objectForKey: @"NSExecutable"];
+
+  if ([name length] == 0)
+    {
+      name = [info objectForKey: @"CFBundleExecutable"];
+    }
+  return name;
 }
 
 @implementation NSBundle
@@ -1989,7 +2030,9 @@ loadLanguageMaps(void)
       handle = objc_open_main_module(stderr);
       printf("%08x\n", handle);
 #endif
+      [load_lock lock];
       [self _addFrameworks];
+      [load_lock unlock];
 #if 0
       //  _bundle_load_callback(class, NULL);
       //  bundle = (NSBundle *)NSMapGet(_bundles, bundlePath);
@@ -2091,33 +2134,31 @@ loadLanguageMaps(void)
  */
 + (NSBundle *) mainBundle
 {
-  if (!_mainBundle)
+  NSBundle *bundle;
+  BOOL firstTime = NO;
+
+  [load_lock lock];
+  if (_mainBundle == nil)
     {
-      BOOL	firstTime = NO;
+      NSString *path = _find_main_bundle_path();
 
-      [load_lock lock];
-      if (!_mainBundle)
-	{
-	  NSString	*path = _find_main_bundle_path();
-
-	  /* We do alloc and init separately so initWithPath: knows we are
-	      the _mainBundle.  Please note that we do *not* autorelease
-	      mainBundle, because we don't want it to be ever released.  */
-	  _mainBundle = [self alloc];
-	  /* Please note that _mainBundle should *not* be nil.  */
-	  _mainBundle = [_mainBundle initWithPath: path];
-	  firstTime = YES;
-	}
-      [load_lock unlock];
-      NSAssert(_mainBundle != nil, NSInternalInconsistencyException);
-      if (firstTime)
-	{
-	  NSDebugMLLog(debugKey, @"Main bundle path is %@\n",
-	    [_mainBundle bundlePath]);
-	}
+      /* Make the bundle available to reentrant lookups during initialization.
+       * Other threads wait until initWithPath: has finished. */
+      _mainBundle = [self alloc];
+      _mainBundle = [_mainBundle initWithPath: path];
+      firstTime = YES;
     }
-  return _mainBundle;
+  bundle = _mainBundle;
+  [load_lock unlock];
+  if (firstTime)
+    {
+      NSAssert(bundle != nil, NSInternalInconsistencyException);
+      NSDebugMLLog(debugKey, @"Main bundle path is %@\n",
+        [bundle bundlePath]);
+    }
+  return bundle;
 }
+
 /**
  * Returns the bundle whose code contains the specified class.<br />
  * NB: We will not find a class if the bundle has not been loaded yet!
@@ -2256,6 +2297,7 @@ loadLanguageMaps(void)
 	    [NSValue valueWithPointer: (void*)aClass]];
 	}
     }
+  bundle = AUTORELEASE(RETAIN(bundle));
   [load_lock unlock];
 
   return bundle;
@@ -2302,6 +2344,7 @@ IF_NO_ARC(
 {
   NSString	*identifier;
   NSBundle	*bundle;
+  BOOL		isMainBundle;
 
   self = [super init];
 
@@ -2377,9 +2420,10 @@ IF_NO_ARC(
       [self dealloc];
       return bundle;
     }
+  isMainBundle = (self == _mainBundle);
   [load_lock unlock];
 
-  if (self == _mainBundle)
+  if (isMainBundle)
     {
       /* Make the path available so the code in bundle_directory_readable()
        * can use [[NSBundle mainBundle] resourcePath].
@@ -2407,44 +2451,36 @@ IF_NO_ARC(
       _path = [path copy];
     }
 
-  /* OK ... this is a new bundle ... need to insert it in the global map
-   * to be found by this path so that a leter call to -bundleIdentifier
-   * can work.
-   */
-  [load_lock lock];
-  NSMapInsert(_bundles, _path, self);
-  [load_lock unlock];
-
   if ([[[_path lastPathComponent] pathExtension] isEqual: @"framework"] == YES)
     {
-      _bundleType = (unsigned int)NSBUNDLE_FRAMEWORK;
+      _bundleType = NSBUNDLE_FRAMEWORK;
     }
   else
     {
-      if (self == _mainBundle)
-	_bundleType = (unsigned int)NSBUNDLE_APPLICATION;
-      else
-	_bundleType = (unsigned int)NSBUNDLE_BUNDLE;
+      _bundleType = isMainBundle ? NSBUNDLE_APPLICATION : NSBUNDLE_BUNDLE;
     }
 
   identifier = [self bundleIdentifier];
 
+  /* Another thread may have created the bundle while we read its metadata.
+   * Check both indexes before publishing the fully initialized bundle. */
   [load_lock lock];
+  bundle = (NSBundle *)NSMapGet(_bundles, _path);
+  if (bundle == nil && identifier != nil)
+    {
+      bundle = (NSBundle *)NSMapGet(_byIdentifier, identifier);
+    }
+  if (bundle != nil)
+    {
+      IF_NO_ARC([bundle retain];)
+      [load_lock unlock];
+      [self dealloc];
+      return bundle;
+    }
+  NSMapInsert(_bundles, _path, self);
   if (identifier != nil)
     {
-      NSBundle	*bundle = (NSBundle *)NSMapGet(_byIdentifier, identifier);
-
-      if (bundle != self)
-        {
-          if (bundle != nil)
-            {
-              IF_NO_ARC([bundle retain];)
-              [load_lock unlock];
-              [self dealloc];
-              return bundle;
-            }
-          NSMapInsert(_byIdentifier, identifier, self);
-        }
+      NSMapInsert(_byIdentifier, identifier, self);
     }
   [load_lock unlock];
 
@@ -2459,8 +2495,13 @@ IF_NO_ARC(
 
 - (void) dealloc
 {
-  if ([self isLoaded] == YES && self != _mainBundle
-    && self ->_bundleType != NSBUNDLE_LIBRARY)
+  BOOL keepBundle;
+
+  [load_lock lock];
+  keepBundle = ([self isLoaded] == YES && self != _mainBundle
+    && _bundleType != NSBUNDLE_LIBRARY);
+  [load_lock unlock];
+  if (keepBundle)
     {
       /*
        * Prevent unloading of bundles where code has been loaded ...
@@ -2473,19 +2514,30 @@ IF_NO_ARC(
     }
   if (_path != nil)
     {
-      NSString		*identifier = [self bundleIdentifier];
       NSUInteger        count;
+      BOOL              registered;
 
       [load_lock lock];
-      if (_bundles != nil)
+      registered = (_bundles != nil && NSMapGet(_bundles, _path) == self);
+      if (registered)
         {
           NSMapRemove(_bundles, _path);
+          if (_byIdentifier != nil)
+            {
+              NSString *identifier;
+
+              /* The info plist may have changed since registration. */
+              for (identifier in NSAllMapTableKeys(_byIdentifier))
+                {
+                  if (NSMapGet(_byIdentifier, identifier) == self)
+                    {
+                      NSMapRemove(_byIdentifier, identifier);
+                    }
+                }
+            }
         }
-      if (identifier != nil)
-        {
-	  NSMapRemove(_byIdentifier, identifier);
-        }
-      if (_principalClass != nil)
+      if (_byClass != nil && _principalClass != nil
+        && NSMapGet(_byClass, _principalClass) == self)
         {
 	  NSMapRemove(_byClass, _principalClass);
         }
@@ -2494,15 +2546,23 @@ IF_NO_ARC(
           count = [_bundleClasses count];
           while (count-- > 0)
             {
-              NSMapRemove(_byClass,
-                [[_bundleClasses objectAtIndex: count] pointerValue]);
+              const void *key = [[_bundleClasses objectAtIndex: count]
+                pointerValue];
+
+              if (NSMapGet(_byClass, key) == self)
+                {
+                  NSMapRemove(_byClass, key);
+                }
             }
         }
       [load_lock unlock];
 
       /* Clean up path cache for this bundle.
        */
-      [self cleanPathCache];
+      if (registered)
+        {
+          [self cleanPathCache];
+        }
       RELEASE(_path);
     }
   TEST_RELEASE(_frameworkVersion);
@@ -2536,17 +2596,19 @@ IF_NO_ARC(
 {
   int     i, j;
   Class   theClass = Nil;
+  BOOL    isMainBundle;
 
-  if (!_codeLoaded)
+  [load_lock lock];
+  isMainBundle = (self == _mainBundle);
+  [load_lock unlock];
+
+  if (!isMainBundle && ![self isLoaded] && ![self load])
     {
-      if (self != _mainBundle && ![self load])
-	{
-	  NSLog(@"No classes in bundle");
-	  return Nil;
-	}
+      NSLog(@"No classes in bundle");
+      return Nil;
     }
 
-  if (self == _mainBundle || self == _gnustep_bundle)
+  if (isMainBundle || self == _gnustep_bundle)
     {
       theClass = NSClassFromString(className);
       if (theClass && [[self class] bundleForClass: theClass] != self)
@@ -2584,40 +2646,39 @@ IF_NO_ARC(
 
 - (Class) principalClass
 {
-  NSString	*class_name;
+  NSString *className;
+  Class principal;
 
-  if (_principalClass)
+  [load_lock lock];
+  principal = _principalClass;
+  [load_lock unlock];
+  if (principal != Nil || ![self load])
     {
-      return _principalClass;
+      return principal;
     }
 
-  if ([self load] == NO)
+  className = [[self infoDictionary] objectForKey: @"NSPrincipalClass"];
+  if (className != nil)
     {
-      return Nil;
-    }
-
-  class_name = [[self infoDictionary] objectForKey: @"NSPrincipalClass"];
-
-  if (class_name)
-    {
-      _principalClass = NSClassFromString(class_name);
+      principal = NSClassFromString(className);
     }
   else if (self == _gnustep_bundle)
     {
-      _principalClass = [NSObject class];
+      principal = [NSObject class];
     }
 
-  if (_principalClass == nil)
+  [load_lock lock];
+  if (_principalClass == Nil)
     {
-      [load_lock lock];
-      if (_principalClass == nil && [_bundleClasses count] > 0)
+      if (principal == Nil && [_bundleClasses count] > 0)
 	{
-	  _principalClass = (Class)[[_bundleClasses objectAtIndex: 0]
-	    pointerValue];
+	  principal = (Class)[[_bundleClasses objectAtIndex: 0] pointerValue];
 	}
-      [load_lock unlock];
+      _principalClass = principal;
     }
-  return _principalClass;
+  principal = _principalClass;
+  [load_lock unlock];
+  return principal;
 }
 
 /**
@@ -2625,18 +2686,23 @@ IF_NO_ARC(
  */
 - (BOOL) isLoaded
 {
-  return _codeLoaded;
+  BOOL loaded;
+
+  [load_lock lock];
+  loaded = _codeLoaded;
+  [load_lock unlock];
+  return loaded;
 }
 
 - (BOOL) load
 {
-  if (self == _mainBundle || self ->_bundleType == NSBUNDLE_LIBRARY)
+  [load_lock lock];
+  if (self == _mainBundle || _bundleType == NSBUNDLE_LIBRARY)
     {
       _codeLoaded = YES;
+      [load_lock unlock];
       return YES;
     }
-
-  [load_lock lock];
 
   if (_codeLoaded == NO)
     {
@@ -2645,9 +2711,9 @@ IF_NO_ARC(
       NSMutableArray *classNames;
       NSValue        *class;
       NSBundle       *savedLoadingBundle;
+      NSString       *savedFrameworkName;
 
-      /* Get the binary and set up fraework name if it is a framework.
-       */
+      /* Resolve the executable before setting up the loading callback. */
       object = [self executablePath];
       if (object == nil || [object length] == 0)
 	{
@@ -2656,7 +2722,23 @@ IF_NO_ARC(
 	}
       savedLoadingBundle = _loadingBundle;
       _loadingBundle = self;
-      _bundleClasses = [[NSMutableArray alloc] initWithCapacity: 2];
+      ASSIGN(_bundleClasses, [NSMutableArray arrayWithCapacity: 2]);
+      savedFrameworkName = _currentFrameworkName;
+      _currentFrameworkName = nil;
+      if (_bundleType == NSBUNDLE_FRAMEWORK)
+	{
+	  NSString *name = bundleExecutableName(self);
+
+	  if (name != nil)
+	    {
+	      /* Match the class name generated by gnustep-make. */
+	      name = [name stringByReplacingString: @"_" withString: @"__"];
+	      name = [name stringByReplacingString: @"-" withString: @"_0"];
+	      name = [name stringByReplacingString: @"+" withString: @"_1"];
+	      _currentFrameworkName = [[NSString alloc]
+		initWithFormat: @"NSFramework_%@", name];
+	    }
+	}
 
       if (nil == savedLoadingBundle)
         {
@@ -2672,10 +2754,11 @@ IF_NO_ARC(
 	{
 	  _codeLoaded = NO;
           _loadingBundle = savedLoadingBundle;
+          RELEASE(_currentFrameworkName);
+          _currentFrameworkName = savedFrameworkName;
           if (nil == _loadingBundle)
             {
               DESTROY(_loadingFrameworks);
-              DESTROY(_currentFrameworkName);
             }
 	  [load_lock unlock];
 	  return NO;
@@ -2701,16 +2784,17 @@ IF_NO_ARC(
       classEnumerator = [_bundleClasses objectEnumerator];
       while ((class = [classEnumerator nextObject]) != nil)
 	{
-          NSMapInsert(_byClass, class, self);
+          NSMapInsert(_byClass, [class pointerValue], self);
 	  [classNames addObject:
 	    NSStringFromClass((Class)[class pointerValue])];
 	}
 
       _loadingBundle = savedLoadingBundle;
+      RELEASE(_currentFrameworkName);
+      _currentFrameworkName = savedFrameworkName;
       if (nil == _loadingBundle)
         {
           DESTROY(_loadingFrameworks);
-          DESTROY(_currentFrameworkName);
         }
       [load_lock unlock];
 
@@ -2779,16 +2863,15 @@ IF_NO_ARC(
 			ofType: (NSString *)extension
 		   inDirectory: (NSString *)subPath
 {
-  NSString *rootPath;
+  NSString *rootPath = [self bundlePath];
 
 #if !defined(_WIN32)
-  if (_frameworkVersion)
-    rootPath = [NSString stringWithFormat: @"%@/Versions/%@", [self bundlePath],
-      _frameworkVersion];
-  else
-#endif
-    rootPath = [self bundlePath];
+  NSString *version = bundleFrameworkVersion(self, nil);
 
+  if (version != nil)
+    rootPath = [NSString stringWithFormat: @"%@/Versions/%@", rootPath,
+      version];
+#endif
   return GSPrivateResourcePath(name, extension, rootPath, subPath, nil);
 }
 
@@ -3289,7 +3372,7 @@ IF_NO_ARC(
 
 + (void) stripAfterLoading: (BOOL)flag
 {
-  _strip_after_loading = flag;
+  __atomic_store_n(&_strip_after_loading, flag, __ATOMIC_RELAXED);
 }
 
 - (NSArray *) executableArchitectures
@@ -3313,7 +3396,7 @@ IF_NO_ARC(
 {
   NSString      *path;
 
-  if (_codeLoaded == YES)
+  if ([self isLoaded] == YES)
     {
       return YES;
     }
@@ -3349,54 +3432,32 @@ IF_NO_ARC(
 - (NSString *) executablePath
 {
   NSString *object, *path;
+  unsigned type;
 
   if (self == [NSBundle mainBundle])
     {
       return GSPrivateExecutablePath();
     }
-  if (self->_bundleType == NSBUNDLE_LIBRARY)
+  [load_lock lock];
+  type = _bundleType;
+  [load_lock unlock];
+  if (type == NSBUNDLE_LIBRARY)
     {
       return GSPrivateSymbolPath([self principalClass]);
     }
-  object = [[self infoDictionary] objectForKey: @"NSExecutable"];
-  if (object == nil || [object length] == 0)
+  object = bundleExecutableName(self);
+  if ([object length] == 0)
     {
-      object = [[self infoDictionary] objectForKey: @"CFBundleExecutable"];
-      if (object == nil || [object length] == 0)
-	{
-	  return nil;
-	}
+      return nil;
     }
-  if (_bundleType == NSBUNDLE_FRAMEWORK)
-    {
-      /* Mangle the name before building the _currentFrameworkName,
-       * which really is a class name.
-       */
-      NSString *mangledName = object;
-      mangledName = [mangledName stringByReplacingString: @"_"
-				 withString: @"__"];
-      mangledName = [mangledName stringByReplacingString: @"-"
-				 withString: @"_0"];
-      mangledName = [mangledName stringByReplacingString: @"+"
-				 withString: @"_1"];
-
+  path = _path;
 #if !defined(_WIN32)
-      path = [_path stringByAppendingPathComponent: @"Versions/Current"];
-#else
-      path = _path;
-#endif
-
-      _currentFrameworkName = RETAIN(([NSString stringWithFormat:
-						  @"NSFramework_%@",
-						mangledName]));
-    }
-  else
+  if (type == NSBUNDLE_FRAMEWORK)
     {
-      path = _path;
+      path = [path stringByAppendingPathComponent: @"Versions/Current"];
     }
-
-  object = bundle_object_name(path, object);
-  return object;
+#endif
+  return bundle_object_name(path, object);
 }
 
 - (NSURL *) executableURL
@@ -3406,12 +3467,9 @@ IF_NO_ARC(
 
 - (NSString *) pathForAuxiliaryExecutable: (NSString *) executableName
 {
-  NSString  *version = _frameworkVersion;
+  NSString *version = bundleFrameworkVersion(self, @"Current");
 
-  if (!version)
-    version = @"Current";
-
-  if (_bundleType == NSBUNDLE_FRAMEWORK)
+  if (version != nil)
     {
 #if !defined(_WIN32)
       return [_path stringByAppendingPathComponent:
@@ -3435,12 +3493,9 @@ IF_NO_ARC(
 
 - (NSString *) resourcePath
 {
-  NSString *version = _frameworkVersion;
+  NSString *version = bundleFrameworkVersion(self, @"Current");
 
-  if (!version)
-    version = @"Current";
-
-  if (_bundleType == NSBUNDLE_FRAMEWORK)
+  if (version != nil)
     {
 #if !defined(_WIN32)
       return [_path stringByAppendingPathComponent:
@@ -3494,12 +3549,9 @@ IF_NO_ARC(
 
 - (NSString *) builtInPlugInsPath
 {
-  NSString  *version = _frameworkVersion;
+  NSString *version = bundleFrameworkVersion(self, @"Current");
 
-  if (!version)
-    version = @"Current";
-
-  if (_bundleType == NSBUNDLE_FRAMEWORK)
+  if (version != nil)
     {
 #if !defined(_WIN32)
       return [_path stringByAppendingPathComponent:
@@ -3522,12 +3574,9 @@ IF_NO_ARC(
 
 - (NSString *) privateFrameworksPath
 {
-  NSString  *version = _frameworkVersion;
+  NSString *version = bundleFrameworkVersion(self, @"Current");
 
-  if (!version)
-    version = @"Current";
-
-  if (_bundleType == NSBUNDLE_FRAMEWORK)
+  if (version != nil)
     {
 #if !defined(_WIN32)
       return [_path stringByAppendingPathComponent:
@@ -3556,12 +3605,12 @@ IF_NO_ARC(
 
 - (unsigned) bundleVersion
 {
-  return _version;
+  return __atomic_load_n(&_version, __ATOMIC_RELAXED);
 }
 
 - (void) setBundleVersion: (unsigned)version
 {
-  _version = version;
+  __atomic_store_n(&_version, version, __ATOMIC_RELAXED);
 }
 
 - (BOOL) unload
@@ -3571,6 +3620,21 @@ IF_NO_ARC(
 @end
 
 @implementation NSBundle (GNUstep)
+
+/* A bundle found by path may already be visible to another thread. */
+static NSBundle *
+bundleForLibraryPath(Class bundleClass, NSString *path)
+{
+  NSBundle *bundle = [bundleClass bundleWithPath: path];
+
+  [load_lock lock];
+  if (bundle != nil && bundle->_bundleType == NSBUNDLE_BUNDLE)
+    {
+      bundle->_bundleType = NSBUNDLE_LIBRARY;
+    }
+  [load_lock unlock];
+  return bundle;
+}
 
 + (NSBundle*) bundleForLibrary: (NSString*)libraryName
 {
@@ -3609,7 +3673,6 @@ IF_NO_ARC(
   enumerator = [paths objectEnumerator];
   while ((path = [enumerator nextObject]) != nil)
     {
-      NSBundle	*b;
       BOOL isDir;
       path = [path stringByAppendingPathComponent: @"Libraries"];
 
@@ -3646,13 +3709,7 @@ IF_NO_ARC(
 		       stringByAppendingPathComponent: @"Resources"];
 	      if ([fm fileExistsAtPath: path  isDirectory: &isDir]  &&  isDir)
 		{
-		  b = [self bundleWithPath: path];
-
-		  if (b != nil && b->_bundleType == NSBUNDLE_BUNDLE)
-		    {
-		      b->_bundleType = NSBUNDLE_LIBRARY;
-		    }
-		  return b;
+		  return bundleForLibraryPath(self, path);
 		}
 	    }
 	  else
@@ -3681,13 +3738,7 @@ IF_NO_ARC(
 		      if ([fm fileExistsAtPath: potentialPath
 				   isDirectory: &isDir]  &&  isDir)
 			{
-			  b = [self bundleWithPath: potentialPath];
-
-			  if (b != nil && b->_bundleType == NSBUNDLE_BUNDLE)
-			    {
-			      b->_bundleType = NSBUNDLE_LIBRARY;
-			    }
-			  return b;
+			  return bundleForLibraryPath(self, potentialPath);
 			}
 		    }
 		}
@@ -3710,12 +3761,7 @@ IF_NO_ARC(
 		if ([fm fileExistsAtPath: oldResourcesPath
 		  isDirectory: &isDir]  &&  isDir)
 		  {
-		    b = [self bundleWithPath: oldResourcesPath];
-		    if (b != nil && b->_bundleType == NSBUNDLE_BUNDLE)
-		      {
-			b->_bundleType = NSBUNDLE_LIBRARY;
-		      }
-		    return b;
+		    return bundleForLibraryPath(self, oldResourcesPath);
 		  }
 	      }
 	    }
@@ -3800,20 +3846,34 @@ IF_NO_ARC(
 
 #ifdef __ANDROID__
 
+static NSBundle *
+mainBundleIfCreated(void)
+{
+  NSBundle *bundle;
+
+  [load_lock lock];
+  bundle = _mainBundle;
+  [load_lock unlock];
+  return bundle;
+}
+
 + (AAssetManager *) assetManager
 {
-  return _assetManager;
+  return __atomic_load_n(&_assetManager, __ATOMIC_ACQUIRE);
 }
 
 + (void) setJavaAssetManager: (jobject)jassetManager withJNIEnv: (JNIEnv *)env
 { 
+  jobject assetManagerRef;
+
   /* create global reference to Java asset manager to prevent garbage
    * collection
    */
-  _jassetManager = (*env)->NewGlobalRef(env, jassetManager);
+  assetManagerRef = (*env)->NewGlobalRef(env, jassetManager);
   
   // get native asset manager (may be shared across multiple threads)
-  _assetManager = AAssetManager_fromJava(env, _jassetManager);
+  __atomic_store_n(&_assetManager, AAssetManager_fromJava(env, assetManagerRef),
+    __ATOMIC_RELEASE);
 
   /* Any resource lookup made before the asset manager was available failed
    * and cached that failure, so the whole cache has to go: the entries are
@@ -3843,10 +3903,12 @@ IF_NO_ARC(
 + (AAsset *) assetForPath: (NSString *)path withMode: (int)mode
 {
   AAsset *asset = NULL;
+  AAssetManager *assetManager = [self assetManager];
+  NSBundle *bundle = (assetManager != NULL) ? mainBundleIfCreated() : nil;
   
-  if (_assetManager && _mainBundle)
+  if (bundle != nil)
     {
-      NSString *resourcePath = [_mainBundle resourcePath];
+      NSString *resourcePath = [bundle resourcePath];
 
       if (resourcePath && [path hasPrefix: resourcePath]
 	&& [path length] > [resourcePath length])
@@ -3854,7 +3916,7 @@ IF_NO_ARC(
 	  NSString *assetPath;
 
 	  assetPath = [path substringFromIndex: [resourcePath length] + 1];
-	  asset = AAssetManager_open(_assetManager,
+	  asset = AAssetManager_open(assetManager,
 	    [assetPath fileSystemRepresentation], mode);
 	}
     }
@@ -3865,10 +3927,12 @@ IF_NO_ARC(
 + (AAssetDir *) assetDirForPath: (NSString *)path
 {
   AAssetDir *assetDir = NULL;
+  AAssetManager *assetManager = [self assetManager];
+  NSBundle *bundle = (assetManager != NULL) ? mainBundleIfCreated() : nil;
   
-  if (_assetManager && _mainBundle)
+  if (bundle != nil)
     {
-      NSString *resourcePath = [_mainBundle resourcePath];
+      NSString *resourcePath = [bundle resourcePath];
 
       if ([path hasPrefix: resourcePath])
 	{
@@ -3879,7 +3943,7 @@ IF_NO_ARC(
 	      assetPath = [path substringFromIndex: [resourcePath length] + 1];
 	    }
 
-	  assetDir = AAssetManager_openDir(_assetManager,
+	  assetDir = AAssetManager_openDir(assetManager,
 	    [assetPath fileSystemRepresentation]);
 	  
 	  if (assetDir)
