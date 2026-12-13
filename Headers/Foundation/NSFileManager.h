@@ -308,6 +308,16 @@ GS_EXPORT_CLASS
  */
 - (BOOL) removeItemAtURL: (NSURL*)url
                    error: (NSError**)error;
+
+#if OS_API_VERSION(MAC_OS_X_VERSION_10_8, GS_API_LATEST)
+/** Moves a local file or directory to the Trash and optionally returns its new URL.
+ *  On freedesktop systems, the item must be on the same filesystem as the home Trash.
+ */
+- (BOOL) trashItemAtURL: (NSURL *)url
+      resultingItemURL: (NSURL *_Nullable *_Nullable)resultingURL
+                 error: (NSError *_Nullable *_Nullable)error;
+#endif
+
 /**
  * Creates a symbolic link at the path
  * that point to the destination path.<br />

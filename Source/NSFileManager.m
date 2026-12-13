@@ -46,6 +46,7 @@
 #import "Foundation/FoundationErrors.h"
 #import "Foundation/NSArray.h"
 #import "Foundation/NSAutoreleasePool.h"
+#import "Foundation/NSCalendarDate.h"
 #import "Foundation/NSData.h"
 #import "Foundation/NSDate.h"
 #import "Foundation/NSDictionary.h"
@@ -58,6 +59,7 @@
 #import "Foundation/NSProcessInfo.h"
 #import "Foundation/NSSet.h"
 #import "Foundation/NSURL.h"
+#import "Foundation/NSUUID.h"
 #import "Foundation/NSValue.h"
 #import "GSPrivate.h"
 #import "GSPThread.h"
@@ -156,6 +158,16 @@
 #  include	<fcntl.h>
 #elif	defined(HAVE_SYS_FCNTL_H)
 #  include	<sys/fcntl.h>
+#endif
+
+#if defined(__linux__)
+#  include <linux/fs.h>
+#  include <sys/syscall.h>
+#endif
+
+#if !defined(_WIN32) && defined(AT_SYMLINK_NOFOLLOW) && defined(AT_FDCWD) \
+  && defined(O_NOFOLLOW) && defined(O_DIRECTORY) && defined(O_CLOEXEC)
+#  define GS_HAS_XDG_TRASH 1
 #endif
 
 #ifdef HAVE_PWD_H
@@ -1668,6 +1680,326 @@ static gs_mutex_t       classLock = GS_MUTEX_INIT_STATIC;
 		 error: (NSError**)error
 {
   return [self moveItemAtPath: [src path] toPath: [dst path] error: error];
+}
+
+static NSError *
+GSTrashItemError(NSURL *url, NSInteger code, int posixCode)
+{
+  NSMutableDictionary *info = [NSMutableDictionary dictionary];
+
+  if (url != nil)
+    [info setObject: url forKey: NSURLErrorKey];
+  if ([url path] != nil)
+    [info setObject: [url path] forKey: NSFilePathErrorKey];
+  if (posixCode != 0)
+    {
+      [info setObject: [NSError errorWithDomain: NSPOSIXErrorDomain
+                                          code: posixCode
+                                      userInfo: nil]
+               forKey: NSUnderlyingErrorKey];
+    }
+  return [NSError errorWithDomain: NSCocoaErrorDomain code: code userInfo: info];
+}
+
+#ifdef GS_HAS_XDG_TRASH
+static NSString *
+GSResolveTrashDataPath(NSFileManager *manager, NSString *path)
+{
+  NSMutableArray *missing = [NSMutableArray array];
+
+  // Resolve the existing ancestors even when the data directory is new.
+  while ([path length] > 1 && ![manager fileExistsAtPath: path])
+    {
+      [missing addObject: [path lastPathComponent]];
+      path = [path stringByDeletingLastPathComponent];
+    }
+  path = [path stringByResolvingSymlinksInPath];
+  for (NSString *component in [missing reverseObjectEnumerator])
+    path = [path stringByAppendingPathComponent: component];
+  return path;
+}
+
+static int
+GSOpenTrashDirectory(int parent, const char *name)
+{
+  struct stat attributes;
+  int directory;
+  int failure = 0;
+
+  if (mkdirat(parent, name, 0700) == -1 && errno != EEXIST)
+    return -1;
+
+  directory = openat(parent, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+  if (directory == -1)
+    return -1;
+
+  if (fstat(directory, &attributes) == -1)
+    failure = errno;
+  else if (attributes.st_uid != geteuid()
+           || (attributes.st_mode & (S_IWGRP | S_IWOTH)) != 0)
+    failure = EACCES;
+
+  if (failure != 0)
+    {
+      close(directory);
+      errno = failure;
+      return -1;
+    }
+  return directory;
+}
+
+static NSData *
+GSTrashInfo(const char *path)
+{
+  static const char digits[] = "0123456789ABCDEF";
+  static const char unreserved[] =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~/";
+  NSMutableData *escaped = [NSMutableData dataWithLength: strlen(path) * 3];
+  char *start = [escaped mutableBytes];
+  char *end = start;
+  NSString *encodedPath;
+  NSString *date;
+
+  for (const unsigned char *byte = (const unsigned char *)path; *byte; byte++)
+    {
+      if (strchr(unreserved, *byte) != NULL)
+        *end++ = *byte;
+      else
+        {
+          *end++ = '%';
+          *end++ = digits[*byte >> 4];
+          *end++ = digits[*byte & 15];
+        }
+    }
+  encodedPath = AUTORELEASE([[NSString alloc] initWithBytes: start
+    length: end - start encoding: NSASCIIStringEncoding]);
+  date = [[NSCalendarDate calendarDate]
+    descriptionWithCalendarFormat: @"%Y-%m-%dT%H:%M:%S" locale: nil];
+  return [[NSString stringWithFormat: @"[Trash Info]\nPath=%@\nDeletionDate=%@\n",
+    encodedPath, date] dataUsingEncoding: NSUTF8StringEncoding];
+}
+
+static int
+GSWriteTrashInfo(int directory, const char *name, NSData *data)
+{
+  const char *bytes = [data bytes];
+  NSUInteger remaining = [data length];
+  int file = openat(directory, name, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+  int failure = 0;
+
+  if (file == -1)
+    return errno;
+
+  while (remaining > 0)
+    {
+      ssize_t written = write(file, bytes, remaining);
+
+      if (written == -1 && errno == EINTR)
+        continue;
+      if (written <= 0)
+        {
+          failure = written == 0 ? EIO : errno;
+          break;
+        }
+      bytes += written;
+      remaining -= written;
+    }
+  if (close(file) == -1 && failure == 0)
+    failure = errno;
+  if (failure != 0)
+    unlinkat(directory, name, 0);
+  return failure;
+}
+
+static int
+GSRenameToTrash(const char *source, int files, const char *name)
+{
+  struct stat existing;
+
+#if defined(SYS_renameat2) && defined(RENAME_NOREPLACE)
+  if (syscall(SYS_renameat2, AT_FDCWD, source, files, name, RENAME_NOREPLACE) == 0)
+    return 0;
+  if (errno != ENOSYS && errno != EINVAL && errno != EOPNOTSUPP)
+    return errno;
+#endif
+
+  // The exclusive .trashinfo file reserves this name for cooperating clients.
+  if (fstatat(files, name, &existing, AT_SYMLINK_NOFOLLOW) == 0)
+    return EEXIST;
+  if (errno != ENOENT || renameat(AT_FDCWD, source, files, name) == -1)
+    return errno;
+  return 0;
+}
+
+static NSString *
+GSMoveToTrash(NSFileManager *manager, NSString *path, NSString *trashPath,
+              int *failure)
+{
+  const char *source = [manager fileSystemRepresentationWithPath: path];
+  const char *trashName = [manager fileSystemRepresentationWithPath: trashPath];
+  NSString *name = [path lastPathComponent];
+  NSString *result = nil;
+  NSData *metadata = GSTrashInfo(source);
+  int trash = -1;
+  int info = -1;
+  int files = -1;
+
+  if ((trash = GSOpenTrashDirectory(AT_FDCWD, trashName)) == -1
+      || (info = GSOpenTrashDirectory(trash, "info")) == -1
+      || (files = GSOpenTrashDirectory(trash, "files")) == -1)
+    {
+      *failure = errno;
+      goto done;
+    }
+
+  for (NSUInteger attempt = 0; ; attempt++)
+    {
+      const char *fileName;
+      const char *infoName;
+
+      if (attempt != 0)
+        name = [[NSUUID UUID] UUIDString];
+      fileName = [manager fileSystemRepresentationWithPath: name];
+      infoName = [manager fileSystemRepresentationWithPath:
+        [name stringByAppendingString: @".trashinfo"]];
+
+      *failure = GSWriteTrashInfo(info, infoName, metadata);
+      if (*failure == 0)
+        {
+          *failure = GSRenameToTrash(source, files, fileName);
+          if (*failure == 0)
+            {
+              result = [[trashPath stringByAppendingPathComponent: @"files"]
+                stringByAppendingPathComponent: name];
+              break;
+            }
+          unlinkat(info, infoName, 0);
+        }
+      if (*failure != EEXIST && !(*failure == ENAMETOOLONG && attempt == 0))
+        break;
+    }
+
+done:
+  if (files != -1)
+    close(files);
+  if (info != -1)
+    close(info);
+  if (trash != -1)
+    close(trash);
+  return result;
+}
+#endif
+
+- (BOOL) trashItemAtURL: (NSURL *)url
+      resultingItemURL: (NSURL **)resultingURL
+                 error: (NSError **)error
+{
+  NSString *host = [url host];
+
+  if (resultingURL != NULL)
+    *resultingURL = nil;
+  if (![url isFileURL] || ([host length] > 0
+      && [host caseInsensitiveCompare: @"localhost"] != NSOrderedSame))
+    {
+      if (error != NULL)
+        *error = GSTrashItemError(url, NSFileWriteUnsupportedSchemeError, 0);
+      return NO;
+    }
+
+#ifdef GS_HAS_XDG_TRASH
+  const char *dataHome = getenv("XDG_DATA_HOME");
+  NSString *path = [url path];
+  NSString *dataPath = nil;
+  NSString *trashPath;
+  NSString *name = [path lastPathComponent];
+  NSString *sourcePath;
+  NSString *destination;
+  const char *source;
+  struct stat attributes;
+  int failure;
+  NSError *creationError = nil;
+
+  if (![path hasPrefix: @"/"] || [name isEqualToString: @"/"]
+      || [name isEqualToString: @"."] || [name isEqualToString: @".."]
+      || [[url absoluteString] rangeOfString: @"%00"].location != NSNotFound)
+    {
+      if (error != NULL)
+        *error = GSTrashItemError(url, NSFileWriteInvalidFileNameError, 0);
+      return NO;
+    }
+
+  sourcePath = [[[path stringByDeletingLastPathComponent] stringByResolvingSymlinksInPath]
+    stringByAppendingPathComponent: name];
+  source = [self fileSystemRepresentationWithPath: sourcePath];
+  if (source == NULL || lstat(source, &attributes) == -1)
+    {
+      failure = source == NULL ? EINVAL : errno;
+      if (error != NULL)
+        *error = GSTrashItemError(url, failure == ENOENT ? NSFileNoSuchFileError
+          : NSFileWriteUnknownError, failure);
+      return NO;
+    }
+
+  if (dataHome != NULL && dataHome[0] == '/')
+    dataPath = [self stringWithFileSystemRepresentation: dataHome length: strlen(dataHome)];
+  if (dataPath == nil)
+    dataPath = [NSHomeDirectory() stringByAppendingPathComponent: @".local/share"];
+  dataPath = GSResolveTrashDataPath(self, dataPath);
+  trashPath = [dataPath stringByAppendingPathComponent: @"Trash"];
+
+  if ([sourcePath isEqualToString: trashPath]
+      || [sourcePath hasPrefix: [trashPath stringByAppendingString: @"/"]]
+      || [trashPath hasPrefix: [sourcePath stringByAppendingString: @"/"]])
+    {
+      if (error != NULL)
+        *error = GSTrashItemError(url, NSFileWriteInvalidFileNameError, 0);
+      return NO;
+    }
+  if (![self createDirectoryAtPath: dataPath withIntermediateDirectories: YES
+                        attributes: [NSDictionary dictionaryWithObject:
+                          [NSNumber numberWithInt: 0700] forKey: NSFilePosixPermissions]
+                             error: &creationError])
+    {
+      // Another process may have created the directory in the meantime.
+      BOOL isDirectory;
+
+      if (![self fileExistsAtPath: dataPath isDirectory: &isDirectory] || !isDirectory)
+        {
+          if (error != NULL)
+            *error = creationError;
+          return NO;
+        }
+    }
+
+  destination = GSMoveToTrash(self, sourcePath, trashPath, &failure);
+  if (destination != nil)
+    {
+      if (resultingURL != NULL)
+        *resultingURL = [NSURL fileURLWithPath: destination];
+      return YES;
+    }
+
+  if (error != NULL)
+    {
+      NSInteger code;
+
+      switch (failure)
+        {
+          case ENOENT: code = NSFileNoSuchFileError; break;
+          case EACCES:
+          case EPERM: code = NSFileWriteNoPermissionError; break;
+          case ENOSPC: code = NSFileWriteOutOfSpaceError; break;
+          case EROFS: code = NSFileWriteVolumeReadOnlyError; break;
+          case EXDEV: code = NSFeatureUnsupportedError; break;
+          default: code = NSFileWriteUnknownError; break;
+        }
+      *error = GSTrashItemError(url, code, failure);
+    }
+#else
+  if (error != NULL)
+    *error = GSTrashItemError(url, NSFeatureUnsupportedError, 0);
+#endif
+  return NO;
 }
 
 /**
