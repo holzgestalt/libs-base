@@ -18,6 +18,9 @@ public typealias Date = FoundationEssentials.Date
 public typealias URL = FoundationEssentials.URL
 public typealias UUID = FoundationEssentials.UUID
 
+// Use the Cocoa Swift spelling for the object delivered by Objective-C callbacks.
+public typealias Notification = NSNotification
+
 @_exported import struct FoundationEssentials.AttributeContainer
 @_exported import struct FoundationEssentials.AttributedString
 @_exported import struct FoundationEssentials.AttributedSubstring
