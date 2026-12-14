@@ -213,6 +213,14 @@ enum _NSDirectoryEnumerationOptions
     NSDirectoryEnumerationSkipsHiddenFiles = 1L << 2
   };
 typedef NSUInteger NSDirectoryEnumerationOptions; 
+
+#if OS_API_VERSION(MAC_OS_X_VERSION_10_6, GS_API_LATEST)
+typedef NS_OPTIONS(NSUInteger, NSFileManagerItemReplacementOptions)
+{
+  NSFileManagerItemReplacementUsingNewMetadataOnly = 1UL << 0,
+  NSFileManagerItemReplacementWithoutDeletingBackupItem = 1UL << 1
+};
+#endif
   
 GS_EXPORT_CLASS
 @interface NSFileManager : NSObject
@@ -308,6 +316,21 @@ GS_EXPORT_CLASS
  */
 - (BOOL) removeItemAtURL: (NSURL*)url
                    error: (NSError**)error;
+
+#if OS_API_VERSION(MAC_OS_X_VERSION_10_6, GS_API_LATEST)
+/**
+ * Replaces the original item with an item on the same filesystem and returns
+ * the destination URL if requested. By default, preserves the permissions
+ * of the original when replacing a file or directory of the same type.
+ * A backup name, if supplied, is relative to the original item's directory.
+ */
+- (BOOL) replaceItemAtURL: (NSURL *)originalItemURL
+             withItemAtURL: (NSURL *)newItemURL
+            backupItemName: (NSString *_Nullable)backupItemName
+                   options: (NSFileManagerItemReplacementOptions)options
+          resultingItemURL: (NSURL *_Nullable *_Nullable)resultingURL
+                     error: (NSError *_Nullable *_Nullable)error;
+#endif
 
 #if OS_API_VERSION(MAC_OS_X_VERSION_10_8, GS_API_LATEST)
 /** Moves a local file or directory to the Trash and optionally returns its new URL.

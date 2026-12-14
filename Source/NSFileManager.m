@@ -1683,7 +1683,7 @@ static gs_mutex_t       classLock = GS_MUTEX_INIT_STATIC;
 }
 
 static NSError *
-GSTrashItemError(NSURL *url, NSInteger code, int posixCode)
+GSFileManagerURLError(NSURL *url, NSInteger code, int posixCode)
 {
   NSMutableDictionary *info = [NSMutableDictionary dictionary];
 
@@ -1902,7 +1902,7 @@ done:
       && [host caseInsensitiveCompare: @"localhost"] != NSOrderedSame))
     {
       if (error != NULL)
-        *error = GSTrashItemError(url, NSFileWriteUnsupportedSchemeError, 0);
+        *error = GSFileManagerURLError(url, NSFileWriteUnsupportedSchemeError, 0);
       return NO;
     }
 
@@ -1924,7 +1924,7 @@ done:
       || [[url absoluteString] rangeOfString: @"%00"].location != NSNotFound)
     {
       if (error != NULL)
-        *error = GSTrashItemError(url, NSFileWriteInvalidFileNameError, 0);
+        *error = GSFileManagerURLError(url, NSFileWriteInvalidFileNameError, 0);
       return NO;
     }
 
@@ -1935,7 +1935,7 @@ done:
     {
       failure = source == NULL ? EINVAL : errno;
       if (error != NULL)
-        *error = GSTrashItemError(url, failure == ENOENT ? NSFileNoSuchFileError
+        *error = GSFileManagerURLError(url, failure == ENOENT ? NSFileNoSuchFileError
           : NSFileWriteUnknownError, failure);
       return NO;
     }
@@ -1952,7 +1952,7 @@ done:
       || [trashPath hasPrefix: [sourcePath stringByAppendingString: @"/"]])
     {
       if (error != NULL)
-        *error = GSTrashItemError(url, NSFileWriteInvalidFileNameError, 0);
+        *error = GSFileManagerURLError(url, NSFileWriteInvalidFileNameError, 0);
       return NO;
     }
   if (![self createDirectoryAtPath: dataPath withIntermediateDirectories: YES
@@ -1993,11 +1993,301 @@ done:
           case EXDEV: code = NSFeatureUnsupportedError; break;
           default: code = NSFileWriteUnknownError; break;
         }
-      *error = GSTrashItemError(url, code, failure);
+      *error = GSFileManagerURLError(url, code, failure);
     }
 #else
   if (error != NULL)
-    *error = GSTrashItemError(url, NSFeatureUnsupportedError, 0);
+    *error = GSFileManagerURLError(url, NSFeatureUnsupportedError, 0);
+#endif
+  return NO;
+}
+
+#ifndef _WIN32
+static NSString *
+GSReplacementPath(NSURL *url)
+{
+  NSString *path = [url path];
+  NSString *name = [path lastPathComponent];
+
+  if (![path isAbsolutePath] || [name length] == 0
+      || [name isEqualToString: @"/"] || [name isEqualToString: @"."]
+      || [name isEqualToString: @".."]
+      || [[url absoluteString] rangeOfString: @"%00"].location != NSNotFound)
+    return nil;
+
+  // Resolve the containing directory, while keeping the item itself intact.
+  return [[[path stringByDeletingLastPathComponent] stringByResolvingSymlinksInPath]
+    stringByAppendingPathComponent: name];
+}
+
+static BOOL
+GSReplacementSameItem(const struct stat *first, const struct stat *second)
+{
+  return first->st_dev == second->st_dev && first->st_ino == second->st_ino;
+}
+
+static BOOL
+GSReplacementPathsOverlap(NSString *first, NSString *second)
+{
+  return [first isEqualToString: second]
+    || [first hasPrefix: [second stringByAppendingString: @"/"]]
+    || [second hasPrefix: [first stringByAppendingString: @"/"]];
+}
+
+/* A successful rename consumes the source name. An exchange leaves the
+ * displaced item at that name, so it can be removed after the replacement. */
+static int
+GSReplacementRename(const char *source, const char *destination, BOOL *exchanged)
+{
+  int failure;
+
+  *exchanged = NO;
+  if (rename(source, destination) == 0)
+    return 0;
+
+  failure = errno;
+  if (failure != EISDIR && failure != ENOTDIR && failure != ENOTEMPTY
+      && failure != EEXIST)
+    return failure;
+#if defined(SYS_renameat2) && defined(RENAME_EXCHANGE) && defined(AT_FDCWD)
+  if (syscall(SYS_renameat2, AT_FDCWD, source, AT_FDCWD, destination,
+      RENAME_EXCHANGE) == -1)
+    return errno;
+#elif defined(__APPLE__) && defined(RENAME_SWAP)
+  if (renamex_np(source, destination, RENAME_SWAP) == -1)
+    return errno;
+#else
+  return failure;
+#endif
+  *exchanged = YES;
+  return 0;
+}
+
+static int
+GSReplacementSetPermissions(const char *path, mode_t mode)
+{
+#if defined(AT_FDCWD) && defined(AT_SYMLINK_NOFOLLOW)
+  return fchmodat(AT_FDCWD, path, mode, AT_SYMLINK_NOFOLLOW);
+#else
+  return chmod(path, mode);
+#endif
+}
+
+static NSError *
+GSReplacementError(NSURL *originalURL, NSURL *newURL, int failure)
+{
+  NSInteger code;
+  NSError *cause;
+  NSMutableDictionary *info;
+
+  switch (failure)
+    {
+      case ENOENT: code = NSFileNoSuchFileError; break;
+      case EACCES:
+      case EPERM: code = NSFileWriteNoPermissionError; break;
+      case ENOSPC: code = NSFileWriteOutOfSpaceError; break;
+      case EROFS: code = NSFileWriteVolumeReadOnlyError; break;
+      case EXDEV: code = NSFeatureUnsupportedError; break;
+      default: code = NSFileWriteUnknownError; break;
+    }
+  cause = GSFileManagerURLError(originalURL, code, failure);
+  info = AUTORELEASE([[cause userInfo] mutableCopy]);
+  if (newURL != nil)
+    [info setObject: newURL forKey: @"NSFileNewItemLocationKey"];
+  return [NSError errorWithDomain: NSCocoaErrorDomain code: code userInfo: info];
+}
+#endif
+
+- (BOOL) replaceItemAtURL: (NSURL *)originalItemURL
+             withItemAtURL: (NSURL *)newItemURL
+            backupItemName: (NSString *)backupItemName
+                   options: (NSFileManagerItemReplacementOptions)options
+          resultingItemURL: (NSURL **)resultingURL
+                     error: (NSError **)error
+{
+  NSString *originalHost = [originalItemURL host];
+  NSString *newHost = [newItemURL host];
+#ifndef _WIN32
+  NSString *originalPath;
+  NSString *newPath;
+  NSString *parent;
+  NSString *backupPath = nil;
+  const char *original;
+  const char *replacement;
+  struct stat originalInfo;
+  struct stat replacementInfo;
+  struct stat backupInfo;
+  BOOL originalExists;
+  BOOL exchanged;
+  BOOL changedMode = NO;
+  BOOL madeBackup = NO;
+  int failure;
+#endif
+
+  if (resultingURL != NULL)
+    *resultingURL = nil;
+  if (![originalItemURL isFileURL] || ![newItemURL isFileURL]
+      || ([originalHost length] > 0
+          && [originalHost caseInsensitiveCompare: @"localhost"] != NSOrderedSame)
+      || ([newHost length] > 0
+          && [newHost caseInsensitiveCompare: @"localhost"] != NSOrderedSame))
+    {
+      if (error != NULL)
+        *error = GSFileManagerURLError(originalItemURL, NSFileWriteUnsupportedSchemeError, 0);
+      return NO;
+    }
+
+#ifndef _WIN32
+  originalPath = GSReplacementPath(originalItemURL);
+  newPath = GSReplacementPath(newItemURL);
+  parent = [originalPath stringByDeletingLastPathComponent];
+
+  if (originalPath == nil || newPath == nil
+      || GSReplacementPathsOverlap(originalPath, newPath))
+    {
+      failure = EINVAL;
+      goto failed;
+    }
+  if (backupItemName != nil)
+    {
+      if ([backupItemName length] == 0 || ![backupItemName isEqual: [backupItemName lastPathComponent]]
+          || [backupItemName isEqualToString: @"."] || [backupItemName isEqualToString: @".."]
+          || [backupItemName rangeOfString: @"/"].location != NSNotFound
+          || [backupItemName rangeOfString: @"\0" options: NSLiteralSearch].location != NSNotFound)
+        {
+          failure = EINVAL;
+          goto failed;
+        }
+      backupPath = [parent stringByAppendingPathComponent: backupItemName];
+      if (GSReplacementPathsOverlap(backupPath, originalPath)
+          || GSReplacementPathsOverlap(backupPath, newPath))
+        {
+          failure = EINVAL;
+          goto failed;
+        }
+    }
+
+  original = [self fileSystemRepresentationWithPath: originalPath];
+  replacement = [self fileSystemRepresentationWithPath: newPath];
+  if (original == NULL || replacement == NULL)
+    {
+      failure = EINVAL;
+      goto failed;
+    }
+  if (lstat(replacement, &replacementInfo) == -1)
+    {
+      failure = errno;
+      goto failed;
+    }
+  originalExists = lstat(original, &originalInfo) == 0;
+  if (!originalExists && errno != ENOENT)
+    {
+      failure = errno;
+      goto failed;
+    }
+  if (originalExists)
+    {
+      if (GSReplacementSameItem(&originalInfo, &replacementInfo))
+        {
+          failure = EINVAL;
+          goto failed;
+        }
+      if (originalInfo.st_dev != replacementInfo.st_dev)
+        {
+          failure = EXDEV;
+          goto failed;
+        }
+    }
+
+  if (originalExists && backupPath != nil)
+    {
+      NSString *staging = [parent stringByAppendingPathComponent:
+        [NSString stringWithFormat: @".gnustep-replacement-%@", [[NSUUID UUID] UUIDString]]];
+      NSString *copy = [staging stringByAppendingPathComponent: @"backup"];
+      const char *stagingName = [self fileSystemRepresentationWithPath: staging];
+      const char *backupName = [self fileSystemRepresentationWithPath: backupPath];
+      const char *copyName = [self fileSystemRepresentationWithPath: copy];
+      NSError *copyError = nil;
+
+      if (stagingName == NULL || backupName == NULL || copyName == NULL
+          || (lstat(backupName, &backupInfo) == 0
+              && (GSReplacementSameItem(&backupInfo, &originalInfo)
+                  || GSReplacementSameItem(&backupInfo, &replacementInfo))))
+        {
+          failure = EINVAL;
+          goto failed;
+        }
+      if (mkdir(stagingName, 0700) == -1)
+        {
+          failure = errno;
+          goto failed;
+        }
+      if (![self copyItemAtPath: originalPath toPath: copy error: &copyError])
+        {
+          [self removeItemAtPath: staging error: NULL];
+          if (error != NULL)
+            *error = copyError;
+          return NO;
+        }
+      if (lstat(copyName, &backupInfo) == -1)
+        failure = errno;
+      else
+        failure = GSReplacementRename(copyName, backupName, &exchanged);
+      [self removeItemAtPath: staging error: NULL];
+      if (failure != 0)
+        goto failed;
+      madeBackup = YES;
+    }
+
+  if (originalExists && !(options & NSFileManagerItemReplacementUsingNewMetadataOnly)
+      && (originalInfo.st_mode & S_IFMT) == (replacementInfo.st_mode & S_IFMT)
+      && (S_ISREG(replacementInfo.st_mode) || S_ISDIR(replacementInfo.st_mode))
+      && (originalInfo.st_mode & 01777) != (replacementInfo.st_mode & 07777))
+    {
+      if (GSReplacementSetPermissions(replacement, originalInfo.st_mode & 01777) == -1)
+        {
+          failure = errno;
+          goto failed;
+        }
+      changedMode = YES;
+    }
+
+  failure = GSReplacementRename(replacement, original, &exchanged);
+  if (failure != 0)
+    {
+      struct stat current;
+
+      if (changedMode && lstat(replacement, &current) == 0
+          && GSReplacementSameItem(&current, &replacementInfo))
+        GSReplacementSetPermissions(replacement, replacementInfo.st_mode & 07777);
+      goto failed;
+    }
+  if (exchanged && originalExists)
+    {
+      struct stat current;
+
+      if (lstat(replacement, &current) == 0 && GSReplacementSameItem(&current, &originalInfo))
+        [self removeItemAtPath: newPath error: NULL];
+    }
+  if (madeBackup && !(options & NSFileManagerItemReplacementWithoutDeletingBackupItem))
+    {
+      struct stat current;
+      const char *backupName = [self fileSystemRepresentationWithPath: backupPath];
+
+      if (lstat(backupName, &current) == 0 && GSReplacementSameItem(&current, &backupInfo))
+        [self removeItemAtPath: backupPath error: NULL];
+    }
+  if (resultingURL != NULL)
+    *resultingURL = [NSURL fileURLWithPath: [originalItemURL path]
+      isDirectory: S_ISDIR(replacementInfo.st_mode)];
+  return YES;
+
+failed:
+  if (error != NULL)
+    *error = GSReplacementError(originalItemURL, newItemURL, failure);
+#else
+  if (error != NULL)
+    *error = GSFileManagerURLError(originalItemURL, NSFeatureUnsupportedError, 0);
 #endif
   return NO;
 }
