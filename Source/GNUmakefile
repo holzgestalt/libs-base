@@ -451,6 +451,8 @@ OS_HEADERS = \
 lock.h \
 log.h
 
+SIMD_HEADERS = simd.h
+
 FOUNDATION_HEADERS = \
 module.modulemap \
 Foundation.apinotes \
@@ -627,7 +629,8 @@ HEADERS_INSTALL = \
 	$(GNUSTEPBASE_HEADERS) \
 	$(FOUNDATION_HEADERS) \
 	$(COREFOUNDATION_HEADERS) \
-	$(OS_HEADERS)
+	$(OS_HEADERS) \
+	$(SIMD_HEADERS)
 
 GENERATED_HFILES = \
 dynamic-load.h \

@@ -68,6 +68,11 @@ endif
 	  $(INSTALL_DATA) ../Headers/os/$$file \
 	  $(GNUSTEP_HEADERS)/os/$$file ; \
 	done
+	$(MKDIRS) $(GNUSTEP_HEADERS)/simd
+	for file in $(SIMD_HEADERS); do \
+	  $(INSTALL_DATA) ../Headers/simd/$$file \
+	  $(GNUSTEP_HEADERS)/simd/$$file ; \
+	done
 	$(MKDIRS) $(GNUSTEP_HEADERS)/GNUstepBase
 	for file in $(GNUSTEPBASE_HEADERS); do \
 	  $(INSTALL_DATA) ../Headers/GNUstepBase/$$file \
@@ -105,6 +110,9 @@ before-uninstall::
 	done
 	for file in $(OS_HEADERS); do \
 	  rm -f $(GNUSTEP_HEADERS)/os/$$file ; \
+	done
+	for file in $(SIMD_HEADERS); do \
+	  rm -f $(GNUSTEP_HEADERS)/simd/$$file ; \
 	done
 	rm -f $(GNUSTEP_HEADERS)/$(GNUSTEP_TARGET_DIR)/GNUstepBase/GSConfig.h
 
