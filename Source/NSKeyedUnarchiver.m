@@ -30,7 +30,6 @@
 #import "Foundation/NSError.h"
 #import "Foundation/FoundationErrors.h"
 #import "Foundation/NSException.h"
-#import "Foundation/FoundationErrors.h"
 #import "Foundation/NSMapTable.h"
 #import "Foundation/NSNull.h"
 #import "Foundation/NSValue.h"
@@ -50,6 +49,22 @@
 #define	_IN_NSKEYEDUNARCHIVER_M	1
 #import "Foundation/NSKeyedArchiver.h"
 #undef	_IN_NSKEYEDUNARCHIVER_M
+
+#define GS_NSKeyedUnarchiver_IVARS \
+  NSDecodingFailurePolicy _decodingFailurePolicy; \
+  NSError *_decodingError
+
+#define GSInternal NSKeyedUnarchiverInternal
+#include "GSInternal.h"
+GS_PRIVATE_INTERNAL(NSKeyedUnarchiver)
+
+#if GS_NONFRAGILE
+@interface NSKeyedUnarchiver ()
+{
+  GS_NSKeyedUnarchiver_IVARS;
+}
+@end
+#endif
 
 @interface NilMarker: NSObject
 @end
@@ -73,7 +88,7 @@ GSNSErrorFromUnarchiverException(NSException *exception)
     [exception name], @"NSExceptionName",
     nil];
   return [NSError errorWithDomain: NSCocoaErrorDomain
-			     code: NSFileReadCorruptFileError
+			     code: NSCoderReadCorruptError
 			 userInfo: info];
 }
 
@@ -96,6 +111,7 @@ GSNSErrorFromUnarchiverException(NSException *exception)
 
 @interface NSKeyedUnarchiver (Private)
 - (id) _decodeObject: (unsigned)index;
+- (id) _decodeObjectAtIndex: (unsigned)index;
 - (void) _validateSecureClass: (Class)aClass named: (NSString*)aName;
 @end
 
@@ -205,6 +221,47 @@ GSNSErrorFromUnarchiverException(NSException *exception)
 
 - (id) _decodeObject: (unsigned)index
 {
+  NSDictionary *savedKeyMap = _keyMap;
+  unsigned savedCursor = _cursor;
+  NSException *exception = nil;
+  id object = nil;
+
+  if ([self error] != nil)
+    {
+      return nil;
+    }
+  NS_DURING
+    {
+      object = [self _decodeObjectAtIndex: index];
+    }
+  NS_HANDLER
+    {
+      exception = localException;
+    }
+  NS_ENDHANDLER
+  _keyMap = savedKeyMap;
+  _cursor = savedCursor;
+  if (exception != nil || [self error] != nil)
+    {
+      if (index != 0 && index < GSIArrayCount(_objMap))
+        {
+          GSIArraySetItemAtIndex(_objMap, (GSIArrayItem)(id)nil, index);
+        }
+      if (exception != nil)
+        {
+          if ([self decodingFailurePolicy] == NSDecodingFailurePolicyRaiseException)
+            {
+              [exception raise];
+            }
+          [self failWithError: GSNSErrorFromUnarchiverException(exception)];
+        }
+      return nil;
+    }
+  return object;
+}
+
+- (id) _decodeObjectAtIndex: (unsigned)index
+{
   id	o;
   id	obj;
 
@@ -313,6 +370,11 @@ GSNSErrorFromUnarchiverException(NSException *exception)
 	{
 	  RELEASE(o);			// Retained in array
 	}
+
+      if ([self error] != nil)
+        {
+          return nil;
+        }
 
       r = [o awakeAfterUsingCoder: self];
       if (o != r)
@@ -455,8 +517,9 @@ GSNSErrorFromUnarchiverException(NSException *exception)
 		      format: @"The data is not a keyed archive"];
 	}
       [u setRequiresSecureCoding: YES];
-      u->_allowedClasses = classes;
-      o = RETAIN([u decodeObjectForKey: @"root"]);
+      [u setDecodingFailurePolicy: NSDecodingFailurePolicySetErrorAndReturn];
+      o = RETAIN([u decodeTopLevelObjectOfClasses: classes
+                                         forKey: @"root" error: error]);
       [u finishDecoding];
       DESTROY(u);
     }
@@ -576,6 +639,82 @@ GSNSErrorFromUnarchiverException(NSException *exception)
   _requiresSecureCoding = secure;
 }
 
+- (NSDecodingFailurePolicy) decodingFailurePolicy
+{
+  return GS_EXISTS_INTERNAL ? internal->_decodingFailurePolicy
+                            : NSDecodingFailurePolicyRaiseException;
+}
+
+- (void) setDecodingFailurePolicy: (NSDecodingFailurePolicy)policy
+{
+  GS_CREATE_INTERNAL(NSKeyedUnarchiver);
+  if (internal->_decodingError != nil
+    && policy != internal->_decodingFailurePolicy)
+    {
+      [NSException raise: NSInvalidUnarchiveOperationException
+                  format: @"Cannot change the decoding failure policy with an outstanding error"];
+    }
+  internal->_decodingFailurePolicy = policy;
+}
+
+- (NSError*) error
+{
+  return GS_EXISTS_INTERNAL ? internal->_decodingError : nil;
+}
+
+- (void) failWithError: (NSError*)error
+{
+  if ([self decodingFailurePolicy] == NSDecodingFailurePolicyRaiseException)
+    {
+      [super failWithError: error];
+    }
+  else
+    {
+      GS_CREATE_INTERNAL(NSKeyedUnarchiver);
+      if (internal->_decodingError == nil)
+        {
+          ASSIGNCOPY(internal->_decodingError, error);
+        }
+    }
+}
+
+- (NSError*) _takeDecodingError
+{
+  if (GS_EXISTS_INTERNAL)
+    {
+      NSError *error = AUTORELEASE(internal->_decodingError);
+
+      internal->_decodingError = nil;
+      return error;
+    }
+  return nil;
+}
+
+- (void) _failReadWithExceptionName: (NSString*)name
+                             reason: (NSString*)reason
+{
+  if ([self decodingFailurePolicy] == NSDecodingFailurePolicyRaiseException)
+    {
+      [NSException raise: name format: @"%@", reason];
+    }
+  else
+    {
+      [self failWithError: [NSError errorWithDomain: NSCocoaErrorDomain
+        code: NSCoderReadCorruptError
+        userInfo: [NSDictionary dictionaryWithObject: reason
+                                              forKey: NSLocalizedDescriptionKey]]];
+    }
+}
+
+- (void) _failReadForKey: (NSString*)key
+                   value: (id)value
+                selector: (SEL)selector
+{
+  [self _failReadWithExceptionName: NSInvalidUnarchiveOperationException
+    reason: [NSString stringWithFormat: @"[%@ +%@]: value for key(%@) is '%@'",
+      NSStringFromClass([self class]), NSStringFromSelector(selector), key, value]];
+}
+
 - (Class) classForClassName: (NSString*)aString
 {
   return _clsMap == 0 ? Nil : (Class)NSMapGet(_clsMap, (void*)aString);
@@ -602,6 +741,11 @@ GSNSErrorFromUnarchiverException(NSException *exception)
 
 - (void) dealloc
 {
+  if (GS_EXISTS_INTERNAL)
+    {
+      DESTROY(internal->_decodingError);
+      GS_DESTROY_INTERNAL(NSKeyedUnarchiver);
+    }
   DESTROY(_archive);
   if (_clsMap != 0)
     {
@@ -625,23 +769,28 @@ GSNSErrorFromUnarchiverException(NSException *exception)
   id	 	o = [self decodeObject];
   NSUInteger	size;
 
+  if ([self error] != nil)
+    {
+      return;
+    }
   if ([o isKindOfClass: [_NSKeyedCoderOldStyleArray class]] == NO)
     {
-      [NSException raise: NSInvalidUnarchiveOperationException
-		  format: @"[%@ +%@]: value is '%@'",
-	NSStringFromClass([self class]), NSStringFromSelector(_cmd), o];
+      [self _failReadForKey: @"array" value: o selector: _cmd];
+      return;
     }
   if (strcmp([o type], type) != 0)
     {
-      [NSException raise: NSInvalidUnarchiveOperationException
-		  format: @"[%@ +%@]: type mismatch for %@",
-	NSStringFromClass([self class]), NSStringFromSelector(_cmd), o];
+      [self _failReadWithExceptionName: NSInvalidUnarchiveOperationException
+        reason: [NSString stringWithFormat: @"[%@ +%@]: type mismatch for %@",
+          NSStringFromClass([self class]), NSStringFromSelector(_cmd), o]];
+      return;
     }
   if ([o count] != expected)
     {
-      [NSException raise: NSInvalidUnarchiveOperationException
-		  format: @"[%@ +%@]: count mismatch for %@",
-	NSStringFromClass([self class]), NSStringFromSelector(_cmd), o];
+      [self _failReadWithExceptionName: NSInvalidUnarchiveOperationException
+        reason: [NSString stringWithFormat: @"[%@ +%@]: count mismatch for %@",
+          NSStringFromClass([self class]), NSStringFromSelector(_cmd), o]];
+      return;
     }
   NSGetSizeAndAlignment(type, &size, NULL);
   memcpy(buf, [o bytes], expected * size);
@@ -651,7 +800,7 @@ GSNSErrorFromUnarchiverException(NSException *exception)
 {
   NSString	*oldKey = aKey;
   GETVAL
-  if (o != nil)
+  if (o != nil && [self error] == nil)
     {
       if ([o isKindOfClass: [NSNumber class]] == YES)
 	{
@@ -659,10 +808,7 @@ GSNSErrorFromUnarchiverException(NSException *exception)
 	}
       else
 	{
-	  [NSException raise: NSInvalidUnarchiveOperationException
-		      format: @"[%@ +%@]: value for key(%@) is '%@'",
-	    NSStringFromClass([self class]), NSStringFromSelector(_cmd),
-	    oldKey, o];
+	  [self _failReadForKey: oldKey value: o selector: _cmd];
 	}
     }
   return NO;
@@ -673,22 +819,25 @@ GSNSErrorFromUnarchiverException(NSException *exception)
 {
   NSString	*oldKey = aKey;
   GETVAL
-  if (o != nil)
+  if (o != nil && [self error] == nil)
     {
       if ([o isKindOfClass: [NSData class]] == YES)
 	{
-	  *length = [o length];
+	  if (length != NULL)
+	    {
+	      *length = [o length];
+	    }
 	  return [o bytes];
 	}
       else
 	{
-	  [NSException raise: NSInvalidUnarchiveOperationException
-		      format: @"[%@ +%@]: value for key(%@) is '%@'",
-	    NSStringFromClass([self class]), NSStringFromSelector(_cmd),
-	    oldKey, o];
+	  [self _failReadForKey: oldKey value: o selector: _cmd];
 	}
     }
-  *length = 0;
+  if (length != NULL)
+    {
+      *length = 0;
+    }
   return 0;
 }
 
@@ -696,7 +845,7 @@ GSNSErrorFromUnarchiverException(NSException *exception)
 {
   NSString	*oldKey = aKey;
   GETVAL
-  if (o != nil)
+  if (o != nil && [self error] == nil)
     {
       if ([o isKindOfClass: [NSNumber class]] == YES)
 	{
@@ -704,10 +853,7 @@ GSNSErrorFromUnarchiverException(NSException *exception)
 	}
       else
 	{
-	  [NSException raise: NSInvalidUnarchiveOperationException
-		      format: @"[%@ +%@]: value for key(%@) is '%@'",
-	    NSStringFromClass([self class]), NSStringFromSelector(_cmd),
-	    oldKey, o];
+	  [self _failReadForKey: oldKey value: o selector: _cmd];
 	}
     }
   return 0.0;
@@ -717,7 +863,7 @@ GSNSErrorFromUnarchiverException(NSException *exception)
 {
   NSString	*oldKey = aKey;
   GETVAL
-  if (o != nil)
+  if (o != nil && [self error] == nil)
     {
       if ([o isKindOfClass: [NSNumber class]] == YES)
 	{
@@ -725,10 +871,7 @@ GSNSErrorFromUnarchiverException(NSException *exception)
 	}
       else
 	{
-	  [NSException raise: NSInvalidUnarchiveOperationException
-		      format: @"[%@ +%@]: value for key(%@) is '%@'",
-	    NSStringFromClass([self class]), NSStringFromSelector(_cmd),
-	    oldKey, o];
+	  [self _failReadForKey: oldKey value: o selector: _cmd];
 	}
     }
   return 0.0;
@@ -741,9 +884,11 @@ GSNSErrorFromUnarchiverException(NSException *exception)
 #if	(INT_MAX < INT64_MAX)
   if (i > INT_MAX || i < INT_MIN)
     {
-      [NSException raise: NSRangeException
-	format: @"[%@ +%@]: value %"PRIu64" for key(%@) is out of range",
-        NSStringFromClass([self class]), NSStringFromSelector(_cmd), i, aKey];
+      [self _failReadWithExceptionName: NSRangeException
+        reason: [NSString stringWithFormat:
+          @"[%@ +%@]: value %"PRIu64" for key(%@) is out of range",
+          NSStringFromClass([self class]), NSStringFromSelector(_cmd), i, aKey]];
+      return 0;
     }
 #endif
   return (int)i;
@@ -760,9 +905,11 @@ GSNSErrorFromUnarchiverException(NSException *exception)
 #if	(GS_SIZEOF_VOIDP < 8)
   if (i > INT32_MAX || i < INT32_MIN)
     {
-      [NSException raise: NSRangeException
-	          format: @"[%@ +%@]: value for key(%@) is out of range",
-	NSStringFromClass([self class]), NSStringFromSelector(_cmd), aKey];
+      [self _failReadWithExceptionName: NSRangeException
+        reason: [NSString stringWithFormat:
+          @"[%@ +%@]: value for key(%@) is out of range",
+          NSStringFromClass([self class]), NSStringFromSelector(_cmd), aKey]];
+      return 0;
     }
 #endif
   return (NSInteger)i;
@@ -774,9 +921,11 @@ GSNSErrorFromUnarchiverException(NSException *exception)
 
   if (i > INT32_MAX || i < INT32_MIN)
     {
-      [NSException raise: NSRangeException
-	format: @"[%@ +%@]: value %"PRIu64" for key(%@) is out of range",
-	NSStringFromClass([self class]), NSStringFromSelector(_cmd), i, aKey];
+      [self _failReadWithExceptionName: NSRangeException
+        reason: [NSString stringWithFormat:
+          @"[%@ +%@]: value %"PRIu64" for key(%@) is out of range",
+          NSStringFromClass([self class]), NSStringFromSelector(_cmd), i, aKey]];
+      return 0;
     }
   return (int32_t)i;
 }
@@ -785,7 +934,7 @@ GSNSErrorFromUnarchiverException(NSException *exception)
 {
   NSString	*oldKey = aKey;
   GETVAL
-  if (o != nil)
+  if (o != nil && [self error] == nil)
     {
       if ([o isKindOfClass: [NSNumber class]] == YES)
 	{
@@ -795,10 +944,7 @@ GSNSErrorFromUnarchiverException(NSException *exception)
 	}
       else
 	{
-	  [NSException raise: NSInvalidUnarchiveOperationException
-		      format: @"[%@ +%@]: value for key(%@) is '%@'",
-	    NSStringFromClass([self class]), NSStringFromSelector(_cmd),
-	    oldKey, o];
+	  [self _failReadForKey: oldKey value: o selector: _cmd];
 	}
     }
   return 0;
@@ -806,9 +952,16 @@ GSNSErrorFromUnarchiverException(NSException *exception)
 
 - (id) decodeObject
 {
-  NSString	*key = [NSString stringWithFormat: @"$%d", _cursor++];
+  NSString	*key;
   NSNumber	*pos;
-  id		o = [_keyMap objectForKey: key];
+  id		o;
+
+  if ([self error] != nil)
+    {
+      return nil;
+    }
+  key = [NSString stringWithFormat: @"$%d", _cursor++];
+  o = [_keyMap objectForKey: key];
 
   if (o != nil)
     {
@@ -821,10 +974,7 @@ GSNSErrorFromUnarchiverException(NSException *exception)
 	}
       else
 	{
-	  [NSException raise: NSInvalidUnarchiveOperationException
-		      format: @"[%@ +%@]: value for key(%@) is '%@'",
-	    NSStringFromClass([self class]), NSStringFromSelector(_cmd),
-	    key, o];
+	  [self _failReadForKey: key value: o selector: _cmd];
 	}
     }
   return nil;
@@ -834,7 +984,7 @@ GSNSErrorFromUnarchiverException(NSException *exception)
 {
   NSString	*oldKey = aKey;
   GETVAL
-  if (o != nil)
+  if (o != nil && [self error] == nil)
     {
       NSNumber	*pos;
 
@@ -847,10 +997,7 @@ GSNSErrorFromUnarchiverException(NSException *exception)
 	}
       else
 	{
-	  [NSException raise: NSInvalidUnarchiveOperationException
-		      format: @"[%@ +%@]: value for key(%@) is '%@'",
-	    NSStringFromClass([self class]), NSStringFromSelector(_cmd),
-	    oldKey, o];
+	  [self _failReadForKey: oldKey value: o selector: _cmd];
 	}
     }
   return nil;
@@ -933,8 +1080,12 @@ GSNSErrorFromUnarchiverException(NSException *exception)
       return;
     }
 
-  aKey = [NSString stringWithFormat: @"$%u", _cursor++];
-  o = [_keyMap objectForKey: aKey];
+  o = nil;
+  if ([self error] == nil)
+    {
+      aKey = [NSString stringWithFormat: @"$%u", _cursor++];
+      o = [_keyMap objectForKey: aKey];
+    }
 
   switch (*type)
     {
@@ -1141,6 +1292,7 @@ GSNSErrorFromUnarchiverException(NSException *exception)
       return nil;
     }
   _requiresSecureCoding = YES;
+  [self setDecodingFailurePolicy: NSDecodingFailurePolicySetErrorAndReturn];
   return self;
 }
 

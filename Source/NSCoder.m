@@ -34,7 +34,11 @@
 #define	EXPOSE_NSCoder_IVARS	1
 #import "Foundation/NSData.h"
 #import "Foundation/NSCoder.h"
+#import "Foundation/NSDictionary.h"
+#import "Foundation/NSError.h"
 #import "Foundation/NSException.h"
+#import "Foundation/FoundationErrors.h"
+#import "Foundation/NSKeyedArchiver.h"
 #import "Foundation/NSSet.h"
 #import "Foundation/NSSerialization.h"
 #import "Foundation/NSUserDefaults.h"
@@ -421,6 +425,115 @@ static unsigned	systemVersion = MAX_SUPPORTED_SYSTEM_VERSION;
   return nil;
 }
 
+- (NSDecodingFailurePolicy) decodingFailurePolicy
+{
+  return NSDecodingFailurePolicyRaiseException;
+}
+
+- (NSError*) error
+{
+  return nil;
+}
+
+- (void) failWithError: (NSError*)error
+{
+  [[NSException
+    exceptionWithName: NSInvalidUnarchiveOperationException
+               reason: [error localizedDescription]
+             userInfo: [NSDictionary dictionaryWithObject: error
+                                                  forKey: NSUnderlyingErrorKey]]
+    raise];
+}
+
+- (NSError*) _takeDecodingError
+{
+  return [self error];
+}
+
+- (id) _decodeTopLevelWithSelector: (SEL)selector
+                          classes: (NSSet*)classes
+                           forKey: (NSString*)key
+                            error: (NSError**)error
+{
+  NSError *failure = nil;
+  id object = nil;
+
+  NS_DURING
+    {
+      if ([self error] == nil)
+        {
+          if (selector == @selector(decodeObject))
+            {
+              object = [self decodeObject];
+            }
+          else if (selector == @selector(decodeObjectForKey:))
+            {
+              object = [self decodeObjectForKey: key];
+            }
+          else
+            {
+              object = [self decodeObjectOfClasses: classes forKey: key];
+            }
+        }
+      failure = [self _takeDecodingError];
+    }
+  NS_HANDLER
+    {
+      failure = [self _takeDecodingError];
+      if (failure == nil)
+        {
+          failure = [[localException userInfo] objectForKey: NSUnderlyingErrorKey];
+        }
+      if (failure == nil)
+        {
+          NSString *reason = [localException reason];
+
+          if (reason == nil)
+            {
+              reason = @"The archive data could not be decoded.";
+            }
+          failure = [NSError errorWithDomain: NSCocoaErrorDomain
+            code: NSCoderReadCorruptError
+            userInfo: [NSDictionary dictionaryWithObject: reason
+                                                  forKey: NSLocalizedDescriptionKey]];
+        }
+    }
+  NS_ENDHANDLER
+  if (error != NULL)
+    {
+      *error = failure;
+    }
+  return failure == nil ? object : nil;
+}
+
+- (id) decodeTopLevelObjectAndReturnError: (NSError**)error
+{
+  return [self _decodeTopLevelWithSelector: @selector(decodeObject)
+                                  classes: nil forKey: nil error: error];
+}
+
+- (id) decodeTopLevelObjectForKey: (NSString*)key error: (NSError**)error
+{
+  return [self _decodeTopLevelWithSelector: @selector(decodeObjectForKey:)
+                                  classes: nil forKey: key error: error];
+}
+
+- (id) decodeTopLevelObjectOfClass: (Class)cls
+                           forKey: (NSString*)key
+                            error: (NSError**)error
+{
+  return [self decodeTopLevelObjectOfClasses: [NSSet setWithObject: cls]
+                                     forKey: key error: error];
+}
+
+- (id) decodeTopLevelObjectOfClasses: (NSSet*)classes
+                             forKey: (NSString*)key
+                              error: (NSError**)error
+{
+  return [self _decodeTopLevelWithSelector: @selector(decodeObjectOfClasses:forKey:)
+                                  classes: classes forKey: key error: error];
+}
+
 - (void) encodeBool: (BOOL) aBool forKey: (NSString*)aKey
 {
   [self subclassResponsibility: _cmd];
@@ -478,7 +591,6 @@ static unsigned	systemVersion = MAX_SUPPORTED_SYSTEM_VERSION;
 
 
 #import	"GSPrivate.h"
-#import "Foundation/NSKeyedArchiver.h"
 
 /* Private hook implemented by NSKeyedUnarchiver, letting -initWithCoder: below
  * check an attacker-controllable element count against the sequential

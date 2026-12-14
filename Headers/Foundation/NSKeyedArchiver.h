@@ -302,6 +302,15 @@ GS_EXPORT_CLASS
 #endif
 }
 
+#if OS_API_VERSION(MAC_OS_X_VERSION_10_11, GS_API_LATEST)
+#if GS_HAS_DECLARED_PROPERTIES
+@property NSDecodingFailurePolicy decodingFailurePolicy;
+#else
+- (NSDecodingFailurePolicy) decodingFailurePolicy;
+- (void) setDecodingFailurePolicy: (NSDecodingFailurePolicy)policy;
+#endif
+#endif
+
 /**
  * Returns class substituted for class name specified by aString when
  * encountered in the archive being decoded from, or nil if there is no

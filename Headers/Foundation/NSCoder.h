@@ -34,7 +34,15 @@
 extern "C" {
 #endif
 
-@class NSMutableData, NSData, NSString;
+@class NSMutableData, NSData, NSError, NSString;
+
+#if OS_API_VERSION(MAC_OS_X_VERSION_10_11, GS_API_LATEST)
+typedef NS_ENUM(NSInteger, NSDecodingFailurePolicy)
+{
+  NSDecodingFailurePolicyRaiseException = 0,
+  NSDecodingFailurePolicySetErrorAndReturn = 1
+};
+#endif
 
 /**
  *  <p>Top-level class defining methods for use when archiving (encoding)
@@ -380,6 +388,29 @@ GS_EXPORT_CLASS
 - (id) decodeObjectOfClass: (Class)cls forKey: (NSString *)key;
 - (id) decodeObjectOfClasses: (NSSet *)classes forKey: (NSString *)key;
 
+#endif
+
+#if OS_API_VERSION(MAC_OS_X_VERSION_10_11, GS_API_LATEST)
+#if GS_HAS_DECLARED_PROPERTIES
+@property (readonly) NSDecodingFailurePolicy decodingFailurePolicy;
+/** The first pending decoding error under the error-return policy. */
+@property (readonly, copy) NSError * _Nullable error;
+#else
+- (NSDecodingFailurePolicy) decodingFailurePolicy;
+- (NSError*) error;
+#endif
+
+/** Signals a decoding failure according to the receiver's failure policy. */
+- (void) failWithError: (NSError*)error;
+
+- (id) decodeTopLevelObjectAndReturnError: (NSError**)error;
+- (id) decodeTopLevelObjectForKey: (NSString*)key error: (NSError**)error;
+- (id) decodeTopLevelObjectOfClass: (Class)cls
+                           forKey: (NSString*)key
+                            error: (NSError**)error;
+- (id) decodeTopLevelObjectOfClasses: (NSSet*)classes
+                             forKey: (NSString*)key
+                              error: (NSError**)error;
 #endif
 @end
 
