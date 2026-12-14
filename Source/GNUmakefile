@@ -136,6 +136,7 @@ GSLocale.h \
 GSMime.h \
 GSMinHeap.h \
 GSOperation.h \
+GSStdio.h \
 GSTLS.h \
 GSURITemplate.h \
 GSXML.h \
