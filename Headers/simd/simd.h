@@ -52,6 +52,32 @@ simd_make_double2(simd_double2 value)
   return value;
 }
 
+static inline double __attribute__((__overloadable__))
+simd_dot(simd_double2 lhs, simd_double2 rhs)
+{
+  simd_double2 product = lhs * rhs;
+  return product.x + product.y;
+}
+
+static inline double __attribute__((__overloadable__))
+simd_length_squared(simd_double2 value)
+{
+  return simd_dot(value, value);
+}
+
+static inline double __attribute__((__overloadable__))
+simd_clamp(double value, double lower, double upper)
+{
+  return __builtin_fmin(__builtin_fmax(value, lower), upper);
+}
+
+static inline simd_double2 __attribute__((__overloadable__))
+simd_clamp(simd_double2 value, simd_double2 lower, simd_double2 upper)
+{
+  return simd_make_double2(simd_clamp(value.x, lower.x, upper.x),
+                          simd_clamp(value.y, lower.y, upper.y));
+}
+
 #ifdef __cplusplus
 namespace simd
 {
