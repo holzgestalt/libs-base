@@ -200,6 +200,30 @@
 #  if	GS_USE_LIBDISPATCH
 #    if __has_include(<dispatch/dispatch.h>)
 #      include <dispatch/dispatch.h>
+#      if !__has_include(<sys/qos.h>)
+/* libdispatch accepts these values on systems without the Darwin QoS header. */
+#        ifndef QOS_CLASS_USER_INTERACTIVE
+#          define QOS_CLASS_USER_INTERACTIVE 0x21U
+#        endif
+#        ifndef QOS_CLASS_USER_INITIATED
+#          define QOS_CLASS_USER_INITIATED 0x19U
+#        endif
+#        ifndef QOS_CLASS_DEFAULT
+#          define QOS_CLASS_DEFAULT 0x15U
+#        endif
+#        ifndef QOS_CLASS_UTILITY
+#          define QOS_CLASS_UTILITY 0x11U
+#        endif
+#        ifndef QOS_CLASS_BACKGROUND
+#          define QOS_CLASS_BACKGROUND 0x09U
+#        endif
+#        ifndef QOS_CLASS_UNSPECIFIED
+#          define QOS_CLASS_UNSPECIFIED 0x00U
+#        endif
+#        ifndef QOS_MIN_RELATIVE_PRIORITY
+#          define QOS_MIN_RELATIVE_PRIORITY (-15)
+#        endif
+#      endif
 #    endif
 #  endif
 #endif
