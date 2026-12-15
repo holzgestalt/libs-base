@@ -34,6 +34,9 @@
 #import "Foundation/NSEnumerator.h"
 #import "Foundation/NSCoder.h"
 #import "Foundation/NSData.h"
+#import "Foundation/NSDictionary.h"
+#import "Foundation/NSError.h"
+#import "Foundation/FoundationErrors.h"
 #import "Foundation/NSPropertyList.h"
 #import "Foundation/NSRange.h"
 #import "Foundation/NSException.h"
@@ -272,6 +275,13 @@ static SEL	rlSel;
   o = [self allocWithZone: NSDefaultMallocZone()];
   o = [o initWithContentsOfURL: aURL];
   return AUTORELEASE(o);
+}
+
+/** Reads an array property list from aURL and reports any failure in error. */
++ (id) arrayWithContentsOfURL: (NSURL*)aURL error: (NSError**)error
+{
+  return AUTORELEASE([[self allocWithZone: NSDefaultMallocZone()]
+    initWithContentsOfURL: aURL error: error]);
 }
 
 /**
@@ -907,6 +917,54 @@ static SEL	rlSel;
 	}
     }
   return self;
+}
+
+/** Reads a property list from aURL whose top-level object must be an array. */
+- (id) initWithContentsOfURL: (NSURL*)aURL error: (NSError**)error
+{
+  NSError *failure = nil;
+  NSData *data = [NSData dataWithContentsOfURL: aURL options: 0 error: &failure];
+  id result = nil;
+
+  if (data != nil)
+    {
+      NS_DURING
+        {
+          result = [NSPropertyListSerialization propertyListWithData: data
+            options: NSPropertyListMutableContainers format: NULL error: &failure];
+        }
+      NS_HANDLER
+        {
+          result = nil;
+          failure = nil;
+        }
+      NS_ENDHANDLER
+      if (failure != nil || ![result isKindOfClass: NSArrayClass])
+        {
+          NSString *description = [NSString stringWithFormat:
+            @"%@ did not contain a top-level array value", aURL];
+          NSDictionary *info = [NSDictionary dictionaryWithObjectsAndKeys:
+            description, NSLocalizedDescriptionKey, aURL, NSURLErrorKey,
+            failure, NSUnderlyingErrorKey, nil];
+
+          failure = [NSError errorWithDomain: NSCocoaErrorDomain
+            code: NSFileReadCorruptFileError userInfo: info];
+          result = nil;
+        }
+    }
+  else if (failure == nil && aURL != nil)
+    {
+      failure = [NSError errorWithDomain: NSCocoaErrorDomain
+        code: NSFileReadUnknownError userInfo:
+          [NSDictionary dictionaryWithObject: aURL forKey: NSURLErrorKey]];
+    }
+
+  if (error != NULL)
+    {
+      *error = failure;
+    }
+  RELEASE(self);
+  return RETAIN(result);
 }
 
 - (id) initWithObjects: (const id[])objects count: (NSUInteger)count

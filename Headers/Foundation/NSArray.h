@@ -37,6 +37,7 @@ extern "C" {
 @class NSString;
 @class NSURL;
 @class NSIndexSet;
+@class NSError;
 
 #if OS_API_VERSION(MAC_OS_X_VERSION_10_6, GS_API_LATEST)
 enum
@@ -67,6 +68,11 @@ GS_EXPORT_CLASS
 + (instancetype _Nullable) arrayWithContentsOfFile: (NSString*)file;
 #if OS_API_VERSION(GS_API_MACOSX, GS_API_LATEST)
 + (instancetype _Nullable) arrayWithContentsOfURL: (NSURL*)aURL;
+#endif
+#if OS_API_VERSION(MAC_OS_X_VERSION_10_13, GS_API_LATEST)
++ (GS_GENERIC_CLASS(NSArray, ElementT)* _Nullable) arrayWithContentsOfURL: (NSURL*)aURL
+                                   error: (NSError *_Nullable *_Nullable)error
+  NS_SWIFT_UNAVAILABLE("Use the initializer instead");
 #endif
 + (instancetype) arrayWithObject: (id)anObject;
 + (instancetype) arrayWithObjects: (id)firstObject, ...;
@@ -103,6 +109,10 @@ GS_EXPORT_CLASS
 - (instancetype _Nullable) initWithContentsOfFile: (NSString*)file;
 #if OS_API_VERSION(GS_API_MACOSX, GS_API_LATEST)
 - (instancetype _Nullable) initWithContentsOfURL: (NSURL*)aURL;
+#endif
+#if OS_API_VERSION(MAC_OS_X_VERSION_10_13, GS_API_LATEST)
+- (GS_GENERIC_CLASS(NSArray, ElementT)* _Nullable) initWithContentsOfURL: (NSURL*)aURL
+                                  error: (NSError *_Nullable *_Nullable)error;
 #endif
 - (instancetype) initWithObjects: (GS_GENERIC_TYPE(ElementT)) firstObject, ...;
 

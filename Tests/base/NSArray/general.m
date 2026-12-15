@@ -1,6 +1,55 @@
 #import <Foundation/NSAutoreleasePool.h>
 #import "ObjectTesting.h"
 
+static void
+testArrayURLLoading(void)
+{
+  NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:
+    [[NSUUID UUID] UUIDString]];
+  NSURL *url = [NSURL fileURLWithPath: path];
+  NSError *error = nil;
+  NSArray *expected = @[@"one", @[@"two"]];
+  NSArray *array;
+
+  array = [NSArray arrayWithContentsOfURL: url error: &error];
+  PASS(array == nil && [[error domain] isEqual: NSCocoaErrorDomain]
+    && [error code] == NSFileReadNoSuchFileError,
+    "the array factory reports a missing file");
+
+  PASS([@"(one, (two))" writeToURL: url atomically: YES
+    encoding: NSUTF8StringEncoding error: NULL], "write an array property list");
+  array = [NSArray arrayWithContentsOfURL: url error: &error];
+  PASS([array isEqual: expected] && error == nil,
+    "the array factory reads the data and clears a previous error");
+  NSMutableArray *mutable = (NSMutableArray *)AUTORELEASE(
+    [[NSMutableArray alloc] initWithContentsOfURL: url error: &error]);
+  [mutable addObject: @"three"];
+  PASS([mutable count] == 3 && error == nil,
+    "the initializer produces a mutable array for NSMutableArray");
+
+  NSData *binary = [NSPropertyListSerialization dataWithPropertyList: array
+    format: NSPropertyListBinaryFormat_v1_0 options: 0 error: NULL];
+  PASS([binary writeToURL: url atomically: YES], "write a binary array property list");
+  PASS([[NSArray arrayWithContentsOfURL: url error: NULL] isEqual: array],
+    "binary property lists can be read with no error out parameter");
+
+  PASS([@"{ key = value; }" writeToURL: url atomically: YES
+    encoding: NSUTF8StringEncoding error: NULL], "write a dictionary property list");
+  array = [NSArray arrayWithContentsOfURL: url error: &error];
+  PASS(array == nil && [[error domain] isEqual: NSCocoaErrorDomain]
+    && [error code] == NSFileReadCorruptFileError,
+    "a property list with the wrong root type reports a read error");
+
+  PASS([@"(unfinished" writeToURL: url atomically: YES
+    encoding: NSUTF8StringEncoding error: NULL], "write a malformed property list");
+  array = [NSArray arrayWithContentsOfURL: url error: &error];
+  PASS(array == nil && [error code] == NSFileReadCorruptFileError,
+    "malformed data reports a read error");
+  PASS([NSArray arrayWithContentsOfURL: url error: NULL] == nil,
+    "failed reads also accept a null error out parameter");
+  [[NSFileManager defaultManager] removeItemAtURL: url error: NULL];
+}
+
 int main()
 {
   NSAutoreleasePool   *arp = [NSAutoreleasePool new];
@@ -95,6 +144,7 @@ int main()
 
   }
 
+  testArrayURLLoading();
   [arp release]; arp = nil;
   return 0;
 }
