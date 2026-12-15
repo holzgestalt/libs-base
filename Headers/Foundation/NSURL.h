@@ -505,6 +505,12 @@ GS_EXPORT_CLASS
 - (BOOL) getResourceValue: (id _Nullable * _Nullable)value
                    forKey: (NSString *)key 
                     error: (NSError**)error;
+
+/** Returns the available values for the requested resource keys.
+ * Unavailable keys are omitted. An I/O error returns nil.
+ */
+- (NSDictionary *_Nullable) resourceValuesForKeys: (NSArray *)keys
+                                            error: (NSError **_Nullable)error;
 #endif
 /**
  * Returns an NSURLHandle instance which may be used to write data to the

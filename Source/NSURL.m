@@ -74,6 +74,7 @@ function may be incorrect
 #import "Foundation/NSDictionary.h"
 #import "Foundation/NSError.h"
 #import "Foundation/NSException.h"
+#import "Foundation/FoundationErrors.h"
 #import "Foundation/NSFileManager.h"
 #import "Foundation/NSLock.h"
 #import "Foundation/NSMapTable.h"
@@ -86,6 +87,8 @@ function may be incorrect
 #import "Foundation/NSString.h"
 
 #import "GNUstepBase/NSURL+GNUstepBase.h"
+
+#include <errno.h>
 
 #if defined(_WIN32)
 #ifdef HAVE_WS2TCPIP_H
@@ -1805,12 +1808,8 @@ static NSUInteger	urlAlign;
       return NO;
     }
 
-  if ([key isEqualToString: NSURLNameKey])
-    {
-      *value = [self lastPathComponent];
-      return YES;
-    }
-  else if ([key isEqualToString: NSURLIsRegularFileKey]
+  if ([key isEqualToString: NSURLNameKey]
+    || [key isEqualToString: NSURLIsRegularFileKey]
     || [key isEqualToString: NSURLIsDirectoryKey]
     || [key isEqualToString: NSURLIsSymbolicLinkKey]
     || [key isEqualToString: NSURLIsPackageKey]
@@ -1824,21 +1823,55 @@ static NSUInteger	urlAlign;
       NSDictionary	*attributes;
       NSString		*path = [self path];
       NSString		*fileType;
+      NSError		*fileError = nil;
 
       if (nil == path)
 	{
 	  return NO;
 	}
 
-      attributes = [[NSFileManager defaultManager] fileAttributesAtPath: path
-							    traverseLink: NO];
+      attributes = [[NSFileManager defaultManager] attributesOfItemAtPath: path
+          error: error == NULL ? NULL : &fileError];
       if (nil == attributes)
 	{
+	  if (error != NULL && fileError != nil)
+	    {
+	      NSInteger code = NSFileReadUnknownError;
+
+	      if ([[fileError domain] isEqualToString: NSCocoaErrorDomain])
+		{
+		  code = [fileError code];
+		}
+	      else if ([[fileError domain] isEqualToString: NSPOSIXErrorDomain])
+		{
+		  switch ([fileError code])
+		    {
+		      case ENOENT:
+		      case ENOTDIR:
+			code = NSFileReadNoSuchFileError;
+			break;
+		      case EACCES:
+		      case EPERM:
+			code = NSFileReadNoPermissionError;
+			break;
+		    }
+		}
+	      *error = [NSError errorWithDomain: NSCocoaErrorDomain
+		  code: code
+		  userInfo: [NSDictionary dictionaryWithObjectsAndKeys:
+		    self, NSURLErrorKey, path, NSFilePathErrorKey,
+		    fileError, NSUnderlyingErrorKey, nil]];
+	    }
 	  return NO;
 	}
 
       fileType = [attributes objectForKey: NSFileType];
-      if ([key isEqualToString: NSURLIsRegularFileKey])
+      if ([key isEqualToString: NSURLNameKey])
+	{
+	  *value = [self lastPathComponent];
+	  return YES;
+	}
+      else if ([key isEqualToString: NSURLIsRegularFileKey])
 	{
 	  *value = [NSNumber numberWithBool:
 	    [fileType isEqualToString: NSFileTypeRegular]];
@@ -1899,6 +1932,36 @@ static NSUInteger	urlAlign;
     }
 
   return NO;
+}
+
+- (NSDictionary *) resourceValuesForKeys: (NSArray *)keys
+                                   error: (NSError **)error
+{
+  NSMutableDictionary *values = [NSMutableDictionary dictionary];
+
+  for (NSString *key in keys)
+    {
+      id value = nil;
+      NSError *keyError = nil;
+
+      if ([self getResourceValue: &value forKey: key error: &keyError])
+        {
+          if (value != nil)
+            {
+              [values setObject: value forKey: key];
+            }
+        }
+      else if (keyError != nil)
+        {
+          if (error != NULL)
+            {
+              *error = keyError;
+            }
+          return nil;
+        }
+    }
+
+  return AUTORELEASE([values copy]);
 }
 
 - (void) loadResourceDataNotifyingClient: (id)client

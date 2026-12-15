@@ -104,6 +104,7 @@
 #import	<Foundation/NSKeyValueObserving.h>
 #import <Foundation/NSLengthFormatter.h>
 #import <Foundation/NSLinguisticTagger.h>
+#import <Foundation/NSListFormatter.h>
 #import	<Foundation/NSLock.h>
 #import	<Foundation/NSLocale.h>
 #import	<Foundation/NSMapTable.h>

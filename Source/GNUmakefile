@@ -269,6 +269,7 @@ NSKeyedUnarchiver.m \
 NSKeyValueCoding.m \
 NSLengthFormatter.m \
 NSLinguisticTagger.m \
+NSListFormatter.m \
 NSLocale.m \
 NSLock.m \
 NSLog.m \
@@ -529,6 +530,7 @@ NSKeyValueCoding.h \
 NSKeyValueObserving.h \
 NSLengthFormatter.h \
 NSLinguisticTagger.h \
+NSListFormatter.h \
 NSLocale.h \
 NSLock.h \
 NSMapTable.h \
