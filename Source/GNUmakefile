@@ -454,6 +454,9 @@ log.h
 
 SIMD_HEADERS = simd.h
 
+# TARGET_OS_* and TARGET_CPU_* for code written for Apple's platforms.
+TOP_LEVEL_HEADERS = TargetConditionals.h
+
 FOUNDATION_HEADERS = \
 module.modulemap \
 Foundation.apinotes \
@@ -632,7 +635,8 @@ HEADERS_INSTALL = \
 	$(FOUNDATION_HEADERS) \
 	$(COREFOUNDATION_HEADERS) \
 	$(OS_HEADERS) \
-	$(SIMD_HEADERS)
+	$(SIMD_HEADERS) \
+	$(TOP_LEVEL_HEADERS)
 
 GENERATED_HFILES = \
 dynamic-load.h \
