@@ -59,8 +59,26 @@ extern "C" {
 #import	<Foundation/NSDictionary.h>
 #import	<Foundation/NSArray.h>
 #import	<Foundation/NSCoder.h>
+#import	<GNUstepBase/GSBlocks.h>
 
 typedef NSString *NSAttributedStringFormattingContextKey;
+
+#if OS_API_VERSION(MAC_OS_X_VERSION_10_6, GS_API_LATEST)
+/** Options for enumerating the attributes of an attributed string. */
+typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions)
+{
+  /** Enumerate from the end of the range to its start. */
+  NSAttributedStringEnumerationReverse = (1UL << 1),
+  /** Allow adjacent ranges with equal values to be reported separately,
+   * which is faster. */
+  NSAttributedStringEnumerationLongestEffectiveRangeNotRequired = (1UL << 20)
+};
+
+DEFINE_BLOCK_TYPE(GSAttributedStringAttributesBlock, void,
+  GS_GENERIC_CLASS(NSDictionary, NSString*, id)*, NSRange, BOOL*);
+DEFINE_BLOCK_TYPE(GSAttributedStringAttributeBlock, void,
+  id, NSRange, BOOL*);
+#endif
 
 GS_EXPORT_CLASS
 @interface NSAttributedString : NSObject <NSCoding, NSCopying, NSMutableCopying>
@@ -98,6 +116,29 @@ GS_EXPORT_CLASS
 
 //Extracting a substring
 - (NSAttributedString*) attributedSubstringFromRange: (NSRange)aRange;
+
+#if OS_API_VERSION(MAC_OS_X_VERSION_10_6, GS_API_LATEST)
+//Enumerating attributes
+/** Calls aBlock for each range of equal attributes within aRange.<br />
+ * The block may change a mutable string within the range it was passed;
+ * when enumerating forwards, the following ranges are adjusted if this
+ * changes the length of the string.<br />
+ * Raises an NSRangeException if aRange exceeds the receiver.
+ */
+- (void) enumerateAttributesInRange: (NSRange)aRange
+			    options: (NSAttributedStringEnumerationOptions)opts
+			 usingBlock: (GSAttributedStringAttributesBlock)aBlock;
+
+/** Calls aBlock for each range within aRange in which the attribute has the
+ * same value, including the ranges without it (where the value is nil).<br />
+ * See -enumerateAttributesInRange:options:usingBlock: for changes made by
+ * the block.
+ */
+- (void) enumerateAttribute: (NSString*)attributeName
+		    inRange: (NSRange)aRange
+		    options: (NSAttributedStringEnumerationOptions)opts
+		 usingBlock: (GSAttributedStringAttributeBlock)aBlock;
+#endif
 
 @end //NSAttributedString
 

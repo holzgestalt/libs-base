@@ -732,6 +732,124 @@ appendUIntData(NSMutableData *d, NSUInteger i)
   return newAttrString;
 }
 
+/* Shared by the enumeration methods: the value of attributeName, or all the
+ * attributes if it is nil, at index, and the range in limit where it applies.
+ */
+static id
+valueForEnumeration(NSAttributedString *str, NSString *attributeName,
+  NSUInteger index, NSRange limit, BOOL longest, NSRange *effective)
+{
+  id	value;
+
+  if (YES == longest)
+    {
+      value = (nil == attributeName)
+	? (id)[str attributesAtIndex: index
+	       longestEffectiveRange: effective
+			     inRange: limit]
+	: [str attribute: attributeName
+		 atIndex: index
+   longestEffectiveRange: effective
+		 inRange: limit];
+    }
+  else
+    {
+      value = (nil == attributeName)
+	? (id)[str attributesAtIndex: index effectiveRange: effective]
+	: [str attribute: attributeName
+		 atIndex: index
+	  effectiveRange: effective];
+      *effective = NSIntersectionRange(*effective, limit);
+    }
+  /* The block may remove the attribute, which could release the value. */
+  return AUTORELEASE(RETAIN(value));
+}
+
+- (void) enumerateAttributesInRange: (NSRange)aRange
+			    options: (NSAttributedStringEnumerationOptions)opts
+			 usingBlock: (GSAttributedStringAttributesBlock)aBlock
+{
+  BOOL		longest;
+  BOOL		stop = NO;
+  NSUInteger	start = aRange.location;
+  NSUInteger	end = NSMaxRange(aRange);
+  NSUInteger	length = [self length];
+
+  GS_RANGE_CHECK(aRange, length);
+  longest = (opts & NSAttributedStringEnumerationLongestEffectiveRangeNotRequired)
+    ? NO : YES;
+  while (start < end && NO == stop)
+    {
+      BOOL		reverse;
+      NSDictionary	*attrs;
+      NSRange		r;
+
+      reverse = (opts & NSAttributedStringEnumerationReverse) ? YES : NO;
+      attrs = valueForEnumeration(self, nil, reverse ? end - 1 : start,
+	NSMakeRange(start, end - start), longest, &r);
+      CALL_BLOCK(aBlock, attrs, r, &stop);
+      if (YES == reverse)
+	{
+	  end = r.location;
+	}
+      else
+	{
+	  NSUInteger	newLength = [self length];
+
+	  /* Follow the end of the range if the block changed its length. */
+	  start = NSMaxRange(r) + newLength - length;
+	  end = end + newLength - length;
+	  length = newLength;
+	}
+    }
+}
+
+- (void) enumerateAttribute: (NSString*)attributeName
+		    inRange: (NSRange)aRange
+		    options: (NSAttributedStringEnumerationOptions)opts
+		 usingBlock: (GSAttributedStringAttributeBlock)aBlock
+{
+  BOOL		longest;
+  BOOL		stop = NO;
+  NSUInteger	start = aRange.location;
+  NSUInteger	end = NSMaxRange(aRange);
+  NSUInteger	length = [self length];
+
+  GS_RANGE_CHECK(aRange, length);
+  if (nil == attributeName)
+    {
+      [NSException raise: NSInvalidArgumentException
+		  format: @"[%@-%@] nil attribute name",
+	NSStringFromClass([self class]), NSStringFromSelector(_cmd)];
+    }
+  longest = (opts & NSAttributedStringEnumerationLongestEffectiveRangeNotRequired)
+    ? NO : YES;
+  while (start < end && NO == stop)
+    {
+      BOOL		reverse;
+      NSRange		r;
+      id		value;
+
+      reverse = (opts & NSAttributedStringEnumerationReverse) ? YES : NO;
+      value = valueForEnumeration(self, attributeName,
+	reverse ? end - 1 : start,
+	NSMakeRange(start, end - start), longest, &r);
+      CALL_BLOCK(aBlock, value, r, &stop);
+      if (YES == reverse)
+	{
+	  end = r.location;
+	}
+      else
+	{
+	  NSUInteger	newLength = [self length];
+
+	  start = NSMaxRange(r) + newLength - length;
+	  end = end + newLength - length;
+	  length = newLength;
+	}
+    }
+}
+
 @end //NSAttributedString
 
 /**
