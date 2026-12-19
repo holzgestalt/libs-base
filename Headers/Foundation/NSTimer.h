@@ -71,8 +71,7 @@ GS_EXPORT_CLASS
   
 + (NSTimer *) scheduledTimerWithTimeInterval: (NSTimeInterval)ti
                                      repeats: (BOOL)f
-                                       block: (GSTimerBlock)block
-  GS_NON_PORTABLE(use scheduledTimerWithTimeInterval:target:selector:userInfo:repeats: instead);
+                                       block: (GSTimerBlock)block;
 
 + (NSTimer*) timerWithTimeInterval: (NSTimeInterval)ti
 		        invocation: (NSInvocation*)invocation
@@ -86,8 +85,7 @@ GS_EXPORT_CLASS
 
 + (NSTimer*) timerWithTimeInterval: (NSTimeInterval)ti
 			   repeats: (BOOL)f
-			     block: (GSTimerBlock)block
-  GS_NON_PORTABLE(use timerWithTimeInterval:target:selector:userInfo:repeats: instead);
+			     block: (GSTimerBlock)block;
 
 - (void) fire;
 - (NSDate*) fireDate;
