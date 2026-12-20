@@ -47,6 +47,19 @@ int main()
   PASS(astr2 != nil && [astr1 isEqualToAttributedString: astr2],
     "extract and compare using -isEqualToAttributedString works")
 
+  NSMutableAttributedString *empty = AUTORELEASE([[NSMutableAttributedString alloc]
+    initWithString: @""]);
+  [empty setAttributes: dict1 range: NSMakeRange(0, 0)];
+  PASS([empty length] == 0, "setting attributes on an empty string is a no-op")
+  PASS_EXCEPTION([empty setAttributes: dict1 range: NSMakeRange(1, 0)],
+    NSRangeException, "an empty range beyond the string is rejected")
+
+  NSMutableAttributedString *mutable = AUTORELEASE([astr1 mutableCopy]);
+  [mutable setAttributes: nil range: NSMakeRange(1, 0)];
+  [mutable setAttributes: nil range: NSMakeRange([mutable length], 0)];
+  PASS([mutable isEqualToAttributedString: astr1],
+    "setting attributes on empty ranges leaves existing attributes intact")
+
   [arp release]; arp = nil;
   return 0;
 }
