@@ -144,7 +144,40 @@ int main(void)
   PASS_EQUAL([NSLocale canonicalLanguageIdentifierFromString: @"AmericanEnglish"],
     @"americanenglish",
     "Canonical language identifier for 'AmericanEnglish is americanenglish");
-  
+
+  /* The properties of OS X 10.12 return the values of their keys.
+   */
+  testHopeful = NO;
+  locale = [[NSLocale alloc] initWithLocaleIdentifier: @"en_US"];
+  PASS_EQUAL([locale decimalSeparator], @".",
+    "en_US decimalSeparator is '.'");
+  PASS_EQUAL([locale groupingSeparator], @",",
+    "en_US groupingSeparator is ','");
+  PASS_EQUAL([locale currencyCode], @"USD",
+    "en_US currencyCode is 'USD'");
+  PASS_EQUAL([locale currencySymbol],
+    [locale objectForKey: NSLocaleCurrencySymbol],
+    "currencySymbol is NSLocaleCurrencySymbol");
+  PASS([locale usesMetricSystem] == NO,
+    "en_US does not use the metric system");
+  PASS_EQUAL([locale calendarIdentifier], NSGregorianCalendar,
+    "en_US calendarIdentifier is gregorian");
+  PASS_EQUAL([locale quotationBeginDelimiter],
+    [locale objectForKey: NSLocaleQuotationBeginDelimiterKey],
+    "quotationBeginDelimiter is NSLocaleQuotationBeginDelimiterKey");
+  PASS_EQUAL([locale quotationEndDelimiter],
+    [locale objectForKey: NSLocaleQuotationEndDelimiterKey],
+    "quotationEndDelimiter is NSLocaleQuotationEndDelimiterKey");
+  PASS_EQUAL([locale alternateQuotationBeginDelimiter],
+    [locale objectForKey: NSLocaleAlternateQuotationBeginDelimiterKey],
+    "alternateQuotationBeginDelimiter is its key");
+  PASS_EQUAL([locale alternateQuotationEndDelimiter],
+    [locale objectForKey: NSLocaleAlternateQuotationEndDelimiterKey],
+    "alternateQuotationEndDelimiter is its key");
+  PASS_EQUAL([[NSLocale localeWithLocaleIdentifier: @"de_DE"] decimalSeparator],
+    @",", "de_DE decimalSeparator is ','");
+  RELEASE(locale);
+
   END_SET("NSLocale")
 
   return 0;

@@ -864,6 +864,56 @@ static NSRecursiveLock *classLock = nil;
   return [self objectForKey: NSLocaleCollatorIdentifier];
 }
 
+- (NSString *) calendarIdentifier
+{
+  return [[self objectForKey: NSLocaleCalendar] calendarIdentifier];
+}
+
+- (BOOL) usesMetricSystem
+{
+  return [[self objectForKey: NSLocaleUsesMetricSystem] boolValue];
+}
+
+- (NSString *) decimalSeparator
+{
+  return [self objectForKey: NSLocaleDecimalSeparator];
+}
+
+- (NSString *) groupingSeparator
+{
+  return [self objectForKey: NSLocaleGroupingSeparator];
+}
+
+- (NSString *) currencySymbol
+{
+  return [self objectForKey: NSLocaleCurrencySymbol];
+}
+
+- (NSString *) currencyCode
+{
+  return [self objectForKey: NSLocaleCurrencyCode];
+}
+
+- (NSString *) quotationBeginDelimiter
+{
+  return [self objectForKey: NSLocaleQuotationBeginDelimiterKey];
+}
+
+- (NSString *) quotationEndDelimiter
+{
+  return [self objectForKey: NSLocaleQuotationEndDelimiterKey];
+}
+
+- (NSString *) alternateQuotationBeginDelimiter
+{
+  return [self objectForKey: NSLocaleAlternateQuotationBeginDelimiterKey];
+}
+
+- (NSString *) alternateQuotationEndDelimiter
+{
+  return [self objectForKey: NSLocaleAlternateQuotationEndDelimiterKey];
+}
+
 - (NSString *) description
 {
   return _localeId;

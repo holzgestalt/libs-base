@@ -244,6 +244,31 @@ GS_EXPORT_CLASS
 - (NSCharacterSet *) exemplarCharacterSet;
 - (NSString *) collationIdentifier;
 - (NSString *) collatorIdentifier;
+/** The identifier of the locale's calendar, such as NSGregorianCalendar.
+ */
+- (NSString *) calendarIdentifier;
+/** Whether the locale uses the metric system (NSLocaleUsesMetricSystem).
+ */
+- (BOOL) usesMetricSystem;
+/** The locale's decimal separator (NSLocaleDecimalSeparator).
+ */
+- (NSString *) decimalSeparator;
+/** The locale's grouping separator (NSLocaleGroupingSeparator).
+ */
+- (NSString *) groupingSeparator;
+/** The locale's currency symbol (NSLocaleCurrencySymbol).
+ */
+- (NSString *) currencySymbol;
+/** The locale's ISO currency code (NSLocaleCurrencyCode).
+ */
+- (NSString *) currencyCode;
+/** The locale's quotation delimiters (NSLocaleQuotationBeginDelimiterKey
+ * and the like).
+ */
+- (NSString *) quotationBeginDelimiter;
+- (NSString *) quotationEndDelimiter;
+- (NSString *) alternateQuotationBeginDelimiter;
+- (NSString *) alternateQuotationEndDelimiter;
 #endif
 
 @end
