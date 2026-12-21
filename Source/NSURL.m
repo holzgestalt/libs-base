@@ -727,7 +727,24 @@ static NSUInteger	urlAlign;
                             options: (NSURLBookmarkResolutionOptions)options 
                               error: (NSError**)error
 {
-  // TODO: unimplemented
+  /* The file systems GNUstep runs on have no alias files, so, as for a file
+   * that is not an alias on macOS, the URL itself is the result.
+   */
+  if ([url isFileURL]
+    && [[NSFileManager defaultManager] fileExistsAtPath: [url path]])
+    {
+      return url;
+    }
+  if (error != NULL)
+    {
+      NSMutableDictionary	*info = [NSMutableDictionary dictionary];
+
+      if (url != nil)
+        [info setObject: url forKey: NSURLErrorKey];
+      *error = [NSError errorWithDomain: NSCocoaErrorDomain
+                                   code: NSFileReadNoSuchFileError
+                               userInfo: info];
+    }
   return nil;
 }
 
