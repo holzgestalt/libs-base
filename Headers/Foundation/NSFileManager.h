@@ -260,6 +260,14 @@ GS_EXPORT_CLASS
 				    error: (NSError**)error;
 
 /**
+ * Returns the path that the symbolic link at path points to, as it is
+ * stored in the link, or nil with an error when path is not a symbolic
+ * link that can be read.
+ */
+- (NSString*) destinationOfSymbolicLinkAtPath: (NSString*)path
+                                        error: (NSError**)error;
+
+/**
  * Copies the item specified by the src path to the 
  * location specified by the dst path. If the src is a directory,
  * it is copied recursively with all of its contents.<br />

@@ -3335,6 +3335,33 @@ failed:
 #endif
 }
 
+- (NSString*) destinationOfSymbolicLinkAtPath: (NSString*)path
+                                        error: (NSError**)error
+{
+  NSString	*destination = nil;
+  int		posixCode = ENOSYS;
+
+#ifdef HAVE_READLINK
+  char  buf[PATH_MAX];
+  const GSNativeChar* lpath = [self fileSystemRepresentationWithPath: path];
+  int   llen = readlink(lpath, buf, PATH_MAX-1);
+
+  if (llen > 0)
+    {
+      destination = [self stringWithFileSystemRepresentation: buf length: llen];
+    }
+  posixCode = errno;
+#endif
+  if (destination == nil && error != NULL)
+    {
+      NSURL	*url = (path == nil) ? nil : [NSURL fileURLWithPath: path];
+
+      *error = GSFileManagerURLError(url, posixCode == ENOENT
+        ? NSFileReadNoSuchFileError : NSFileReadUnknownError, posixCode);
+    }
+  return destination;
+}
+
 #if	defined(_WIN32)
 - (const GSNativeChar*) fileSystemRepresentationWithPath: (NSString*)path
 {
