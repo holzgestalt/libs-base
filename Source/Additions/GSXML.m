@@ -64,6 +64,7 @@
 #import "Foundation/NSException.h"
 #import "Foundation/NSFileHandle.h"
 #import "Foundation/NSFileManager.h"
+#import "Foundation/NSMapTable.h"
 #import "Foundation/NSRunLoop.h"
 #import "Foundation/NSString.h"
 #import "Foundation/NSThread.h"
@@ -108,6 +109,46 @@ static id (*usImp)(id, SEL, const unsigned char*);
 static SEL usSel;
 
 static xmlExternalEntityLoader  originalLoader = NULL;
+static NSMapTable               *parserHandlers = NULL;
+
+/* Libxml can create child parser contexts which keep a GNUstep SAX
+ * handler in _private but use a different SAX callback table. Register
+ * the handler identities rather than relying on any particular callback. */
+static void
+registerParserHandler(GSSAXHandler *handler)
+{
+  @synchronized (parserHandlers)
+    {
+      NSUInteger count = (NSUInteger)(uintptr_t)NSMapGet(parserHandlers,
+        handler);
+      NSMapInsert(parserHandlers, handler, (void *)(uintptr_t)(count + 1));
+    }
+}
+
+static void
+unregisterParserHandler(GSSAXHandler *handler)
+{
+  @synchronized (parserHandlers)
+    {
+      NSUInteger count = (NSUInteger)(uintptr_t)NSMapGet(parserHandlers,
+        handler);
+      if (count > 1)
+        NSMapInsert(parserHandlers, handler, (void *)(uintptr_t)(count - 1));
+      else if (count == 1)
+        NSMapRemove(parserHandlers, handler);
+    }
+}
+
+static BOOL
+isParserHandler(const void *handler)
+{
+  if (handler == NULL || parserHandlers == NULL)
+    return NO;
+  @synchronized (parserHandlers)
+    {
+      return NSMapGet(parserHandlers, handler) != NULL;
+    }
+}
 
 #define	SAXH(X)	((GSSAXHandler*)(((xmlParserCtxtPtr)X)->_private))
 
@@ -1751,6 +1792,8 @@ static NSString	*endMarker = @"At end of incremental parse";
   if (beenHere == NO)
     {
       beenHere = YES;
+      parserHandlers = NSCreateMapTable(NSNonOwnedPointerMapKeyCallBacks,
+        NSNonOwnedPointerMapValueCallBacks, 0);
       if (cacheDone == NO)
 	setupCache();
       /* Replace the default external entity loader with our own one which
@@ -2014,6 +2057,8 @@ static NSString	*endMarker = @"At end of incremental parse";
 {
   RELEASE(messages);
   RELEASE(src);
+  if (lib != NULL)
+    unregisterParserHandler(saxHandler);
   RELEASE(saxHandler);
   if (lib != NULL)
     {
@@ -2140,6 +2185,7 @@ static NSString	*endMarker = @"At end of incremental parse";
 	  DESTROY(self);
 	  return nil;
 	}
+      registerParserHandler(saxHandler);
     }
   return self;
 }
@@ -2818,9 +2864,14 @@ loadEntityFunction(const unsigned char *url,
   unsigned			count;
   unsigned			index;
 
-  NSCAssert(ctx, @"No Context");
   if (url == NULL)
     return NULL;
+
+  /* The loader is process-wide. Other libxml users (for example
+   * GtkSourceView's language schema parser) must retain their own
+   * entity-loading behavior. */
+  if (cp == NULL || !isParserHandler(cp->_private))
+    return (*originalLoader)((const char*)url, (const char*)eid, cp);
 
   parser = [HANDLER parser];
   if (NO == [parser _resolves])
