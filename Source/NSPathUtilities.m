@@ -2976,7 +2976,22 @@ L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\GNUstep",
 
       case NSApplicationSupportDirectory:
 	{
+#if defined(__linux__) && !defined(__ANDROID__)
+	  /* Follow the XDG Base Directory specification for per-user
+	   * application data: $XDG_DATA_HOME if set to an absolute path,
+	   * otherwise ~/.local/share.
+	   */
+	  NSString	*xdgData = [[[NSProcessInfo processInfo] environment]
+	    objectForKey: @"XDG_DATA_HOME"];
+
+	  if ([xdgData length] == 0 || [xdgData isAbsolutePath] == NO)
+	    {
+	      xdgData = @".local/share";
+	    }
+	  ADD_PATH(NSUserDomainMask, gnustepUserHome, xdgData);
+#else
 	  ADD_PATH(NSUserDomainMask, gnustepUserLibrary, @"ApplicationSupport");
+#endif
 	  ADD_PATH(NSLocalDomainMask, gnustepLocalLibrary,
 	    @"ApplicationSupport");
 	  ADD_PATH(NSNetworkDomainMask, gnustepNetworkLibrary,
