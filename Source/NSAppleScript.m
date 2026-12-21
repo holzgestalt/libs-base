@@ -22,9 +22,97 @@
    Software Foundation, Inc., 31 Milk Street #960789 Boston, MA 02196 USA.
 */
 
+#import "common.h"
 #import "Foundation/NSAppleScript.h"
+#import "Foundation/NSDictionary.h"
+#import "Foundation/NSString.h"
+#import "Foundation/NSURL.h"
+#import "Foundation/NSValue.h"
+
+NSString *const NSAppleScriptErrorMessage = @"NSAppleScriptErrorMessage";
+NSString *const NSAppleScriptErrorNumber = @"NSAppleScriptErrorNumber";
+NSString *const NSAppleScriptErrorAppName = @"NSAppleScriptErrorAppName";
+NSString *const NSAppleScriptErrorBriefMessage = @"NSAppleScriptErrorBriefMessage";
+NSString *const NSAppleScriptErrorRange = @"NSAppleScriptErrorRange";
+
+static NSDictionary *
+unavailable(void)
+{
+  NSString	*message = @"AppleScript is not available on this system.";
+
+  return [NSDictionary dictionaryWithObjectsAndKeys:
+    message, NSAppleScriptErrorMessage,
+    message, NSAppleScriptErrorBriefMessage,
+    [NSNumber numberWithInt: -2700], NSAppleScriptErrorNumber,
+    nil];
+}
 
 @implementation NSAppleScript
+
+- (instancetype) initWithSource: (NSString *)source
+{
+  if ((self = [super init]) != nil)
+    {
+      ASSIGNCOPY(_source, source);
+    }
+  return self;
+}
+
+- (instancetype) initWithContentsOfURL: (NSURL *)url
+                                 error: (NSDictionary **)errorInfo
+{
+  NSString	*source = [NSString stringWithContentsOfURL: url
+                                                   encoding: NSUTF8StringEncoding
+                                                      error: NULL];
+
+  if (source == nil)
+    {
+      if (errorInfo != NULL)
+        {
+          *errorInfo = [NSDictionary dictionaryWithObjectsAndKeys:
+            @"The script could not be read.", NSAppleScriptErrorMessage,
+            [NSNumber numberWithInt: -43], NSAppleScriptErrorNumber,
+            nil];
+        }
+      DESTROY(self);
+      return nil;
+    }
+  return [self initWithSource: source];
+}
+
+- (void) dealloc
+{
+  RELEASE(_source);
+  [super dealloc];
+}
+
+- (NSString *) source
+{
+  return _source;
+}
+
+- (BOOL) isCompiled
+{
+  return NO;
+}
+
+- (BOOL) compileAndReturnError: (NSDictionary **)errorInfo
+{
+  if (errorInfo != NULL)
+    {
+      *errorInfo = unavailable();
+    }
+  return NO;
+}
+
+- (id) executeAndReturnError: (NSDictionary **)errorInfo
+{
+  if (errorInfo != NULL)
+    {
+      *errorInfo = unavailable();
+    }
+  return nil;
+}
 
 @end
 

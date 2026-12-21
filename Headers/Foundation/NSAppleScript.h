@@ -33,9 +33,37 @@ extern "C" {
 
 #if OS_API_VERSION(MAC_OS_X_VERSION_10_0, GS_API_LATEST)
 
+@class NSDictionary;
+@class NSString;
+@class NSURL;
+
+/** Keys of the error dictionaries NSAppleScript returns. */
+GS_EXPORT NSString *const NSAppleScriptErrorMessage;
+GS_EXPORT NSString *const NSAppleScriptErrorNumber;
+GS_EXPORT NSString *const NSAppleScriptErrorAppName;
+GS_EXPORT NSString *const NSAppleScriptErrorBriefMessage;
+GS_EXPORT NSString *const NSAppleScriptErrorRange;
+
+/**
+ * An AppleScript script. GNUstep keeps the source but has no AppleScript
+ * interpreter: compiling and executing fail with an error dictionary, as
+ * they do on macOS for a script that cannot run.
+ */
 GS_EXPORT_CLASS
 @interface NSAppleScript : NSObject
+{
+@private
+  NSString	*_source;
+}
 
+- (instancetype) initWithSource: (NSString *)source;
+- (instancetype) initWithContentsOfURL: (NSURL *)url
+                                 error: (NSDictionary **)errorInfo;
+- (NSString *) source;
+- (BOOL) isCompiled;
+- (BOOL) compileAndReturnError: (NSDictionary **)errorInfo;
+/** Returns nil and, in errorInfo, why the script did not run. */
+- (id) executeAndReturnError: (NSDictionary **)errorInfo;
 @end
 
 #if	defined(__cplusplus)
