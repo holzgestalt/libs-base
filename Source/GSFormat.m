@@ -60,6 +60,7 @@
 
 #include <stdio.h>
 
+#include <locale.h>
 #import "Foundation/NSArray.h"
 #import "Foundation/NSCharacterSet.h"
 #import "Foundation/NSException.h"
@@ -773,25 +774,17 @@ static inline void GSStrAppendUnichar(GSStr s, unichar u)
 # define is_long_num	is_long
 #endif
 
+/* The decimal point the C library prints now. It is read each time: the
+   C locale can change after the first float is formatted (gtk_init sets
+   LC_NUMERIC from the environment), and a stale separator would leave the
+   C locale's one in output that asked for another, e.g. "0,5" for 0.5. */
 static NSString	*locale_sep()
 {
-  static NSString	*sep = nil;
+  struct lconv	*lc = localeconv();
+  const char	*point = (lc != NULL && lc->decimal_point != NULL
+    && *lc->decimal_point != '\0') ? lc->decimal_point : ".";
 
-  if (sep == nil)
-    {
-      char	buf[32];
-      char	*from = buf;
-      char	*to;
-
-      snprintf(buf, sizeof(buf), "%g", 1.2);
-      if (*from == '1') from++;
-      to = from;
-      while (*to != '\0' && *to != '2')
-	to++;
-      *to = '\0';
-      sep = [[NSString alloc] initWithCString: from];
-    }
-  return sep;
+  return [NSString stringWithCString: point];
 }
  
 

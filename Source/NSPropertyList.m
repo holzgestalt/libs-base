@@ -345,7 +345,9 @@ foundIgnorableWhitespace: (NSString *)string
     }
   else if ([elementName isEqualToString: @"real"])
     {
-      ASSIGN(plist, [NSNumber numberWithDouble: strtod([value cString], NULL)]);
+      /* Plists always use '.', whatever the C locale (strtod would read
+         "0.5" as 0 under LC_NUMERIC=de_DE). */
+      ASSIGN(plist, [NSNumber numberWithDouble: [value doubleValue]]);
     }
   else if ([elementName isEqualToString: @"true"])
     {
@@ -1199,8 +1201,8 @@ static id parsePlItem(pldata* pld) NS_RETURNS_RETAINED
 
 		    for (i = 0; i < len; i++) buf[i] = ptr[i];
 		    buf[len] = '\0';
-		    result = [[NSNumber alloc]
-		      initWithDouble: strtod(buf, NULL)];
+		    result = [[NSNumber alloc] initWithDouble:
+		      [[NSString stringWithUTF8String: buf] doubleValue]];
 		  }
 		else
 		  {

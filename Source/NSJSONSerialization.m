@@ -605,7 +605,9 @@ parseNumber(ParserState *state)
       {
 	return [[NSNumber alloc] initWithLongLong: atoll(number)];
       }
-    return [[NSNumber alloc] initWithDouble: strtod(number, 0)];
+    /* JSON always uses '.', whatever the C locale. */
+    return [[NSNumber alloc] initWithDouble:
+      [[NSString stringWithUTF8String: number] doubleValue]];
 #undef BUFFER
 }
 
