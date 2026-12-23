@@ -411,14 +411,15 @@ static SEL	rlSel;
 /**
  * Returns a new copy of the receiver.<br />
  * The default abstract implementation of a copy is to use the
- * -initWithArray:copyItems: method with the flag set to YES.<br />
+ * -initWithArray:copyItems: method with the flag set to NO, so that the
+ * copy holds the same objects, as in Apple's Foundation.<br />
  * Immutable subclasses generally simply retain and return the receiver.
  */
 - (id) copyWithZone: (NSZone*)zone
 {
   NSArray	*copy = [NSArrayClass allocWithZone: zone];
 
-  return [copy initWithArray: self copyItems: YES];
+  return [copy initWithArray: self copyItems: NO];
 }
 
 - (NSUInteger) count

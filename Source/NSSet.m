@@ -151,14 +151,15 @@ static Class NSMutableSet_concrete_class;
 /**
  * Returns a new copy of the receiver.<br />
  * The default abstract implementation of a copy is to use the
- * -initWithSet:copyItems: method with the flag set to YES.<br />
+ * -initWithSet:copyItems: method with the flag set to NO, so that the
+ * copy holds the same objects, as in Apple's Foundation.<br />
  * Concrete subclasses generally simply retain and return the receiver.
  */
 - (id) copyWithZone: (NSZone*)z
 {
   NSSet	*copy = [NSSet_concrete_class allocWithZone: z];
 
-  return [copy initWithSet: self copyItems: YES];
+  return [copy initWithSet: self copyItems: NO];
 }
 
 /**
