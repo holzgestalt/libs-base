@@ -44,7 +44,7 @@ extern "C" {
  * Each integer can appear in a collection only once.
  */
 GS_EXPORT_CLASS
-@interface	NSIndexSet : NSObject <NSCopying, NSMutableCopying, NSCoding>
+@interface	NSIndexSet : NSObject <NSCopying, NSMutableCopying, NSSecureCoding>
 {
 #if	GS_EXPOSE(NSIndexSet)
   void	*_data;

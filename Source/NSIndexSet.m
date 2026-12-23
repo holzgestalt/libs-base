@@ -157,6 +157,11 @@ static inline NSRange rangeAtPosition(GSIArray array, NSUInteger pos,
 }
 
 @implementation	NSIndexSet
+
++ (BOOL) supportsSecureCoding
+{
+  return YES;
+}
 + (id) indexSet
 {
   id	o = [self allocWithZone: NSDefaultMallocZone()];
@@ -677,7 +682,8 @@ static inline NSRange rangeAtPosition(GSIArray array, NSUInteger pos,
         {
           if ([aCoder containsValueForKey: @"NSRangeData"])
             {
-              data = [aCoder decodeObjectForKey: @"NSRangeData"];
+              data = [aCoder decodeObjectOfClass: [NSData class]
+                                          forKey: @"NSRangeData"];
             }
         }
       else

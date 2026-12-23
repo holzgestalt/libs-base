@@ -40,6 +40,11 @@ static	NSIndexPath	*dummy = nil;
 
 @implementation	NSIndexPath
 
++ (BOOL) supportsSecureCoding
+{
+  return YES;
+}
+
 + (id) allocWithZone: (NSZone*)aZone
 {
   if (self == myClass)
@@ -290,7 +295,9 @@ static	NSIndexPath	*dummy = nil;
       else if (length > 1)
 	{
 	  // FIXME ... not MacOS-X
-	  NSMutableData	*d = [aCoder decodeObjectForKey: @"NSIndexPathData"];
+	  NSMutableData	*d = AUTORELEASE([[aCoder
+	    decodeObjectOfClass: [NSData class]
+	                 forKey: @"NSIndexPathData"] mutableCopy]);
 	  NSUInteger	l = [d length];
 	  NSUInteger	s = l / length;
 	  NSUInteger	i;

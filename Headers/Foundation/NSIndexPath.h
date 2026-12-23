@@ -42,7 +42,7 @@ extern "C" {
  * Each instance is a unique shared object.
  */
 GS_EXPORT_CLASS
-@interface	NSIndexPath : NSObject <NSCopying, NSCoding>
+@interface	NSIndexPath : NSObject <NSCopying, NSSecureCoding>
 {
 #if	GS_EXPOSE(NSIndexPath)
 @private
