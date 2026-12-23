@@ -3636,6 +3636,12 @@ isEqualFunc(const void *item1, const void *item2,
   id	o1 = (id)item1;
   id	o2 = (id)item2;
 
+  /* An object is itself, even a NaN number, which isn't equal to itself:
+     the generator finds the objects it stored again. */
+  if (o1 == o2)
+    {
+      return YES;
+    }
   if ([o1 isKindOfClass: [NSNumber class]]
     || [o2 isKindOfClass: [NSNumber class]])
     {
