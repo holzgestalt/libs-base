@@ -27,6 +27,7 @@
 #import "Foundation/NSArray.h"
 #import "Foundation/NSNotification.h"
 #import "Foundation/NSInvocation.h"
+#import "Foundation/NSProxy.h"
 #import "Foundation/NSException.h"
 #import "Foundation/NSRunLoop.h"
 #import "Foundation/NSUndoManager.h"
@@ -154,6 +155,49 @@
 @interface NSUndoManager (Private)
 - (void) _begin;
 - (void) _loop: (id)arg;
+@end
+
+@interface NSUndoManager ()
+- (void) _forwardTargetInvocation: (NSInvocation*)anInvocation
+                           target: (id)target;
+@end
+
+/*
+ *	What -prepareWithInvocationTarget: returns, as on macOS: a proxy that
+ *	records the messages it is sent for the target.  Recording does not go
+ *	through the undo manager's -forwardInvocation:, so a subclass may
+ *	override that, as in Cocoa, without seeing every registration.
+ */
+@interface GSUndoManagerProxy : NSProxy
+{
+  NSUndoManager	*_manager;	/* not retained */
+  id		_target;	/* not retained */
+}
+- (id) initWithManager: (NSUndoManager*)manager target: (id)target;
+@end
+
+@implementation GSUndoManagerProxy
+- (id) initWithManager: (NSUndoManager*)manager target: (id)target
+{
+  _manager = manager;
+  _target = target;
+  return self;
+}
+
+- (NSMethodSignature*) methodSignatureForSelector: (SEL)selector
+{
+  return [_target methodSignatureForSelector: selector];
+}
+
+- (BOOL) respondsToSelector: (SEL)selector
+{
+  return [_target respondsToSelector: selector];
+}
+
+- (void) forwardInvocation: (NSInvocation*)anInvocation
+{
+  [_manager _forwardTargetInvocation: anInvocation target: _target];
+}
 @end
 
 @implementation NSUndoManager (Private)
@@ -408,10 +452,12 @@
  * You generally never invoke this method directly.
  * Instead invoke [-prepareWithInvocationTarget:] with the target of the
  * undo action and then invoke the targets method to undo the action
- * on the return value of -prepareWithInvocationTarget:
- * which actually is the undo manager.
- * The runtime will then fallback to -forwardInvocation: to do the actual
- * registration of the invocation.
+ * on the return value of -prepareWithInvocationTarget:,
+ * a proxy which registers the invocation as this method does,
+ * without sending -forwardInvocation: to the undo manager.
+ * The undo manager's -forwardInvocation: registers a message sent to the
+ * undo manager itself, for the target of a preceding
+ * -prepareWithInvocationTarget: that was not yet used.
  * The invocation will added to the current grouping.<br />
  * If the registrations have been disabled through [-disableUndoRegistration],
  * this method does nothing.<br />
@@ -428,6 +474,15 @@
  */
 - (void) forwardInvocation: (NSInvocation*)anInvocation
 {
+  id    target = _nextTarget;
+
+  _nextTarget = nil;
+  [self _forwardTargetInvocation: anInvocation target: target];
+}
+
+- (void) _forwardTargetInvocation: (NSInvocation*)anInvocation
+                           target: (id)target
+{
   NSUInteger    size = [[anInvocation methodSignature] methodReturnLength];
   unsigned char v[size];
 
@@ -435,7 +490,7 @@
 
   if (_disableCount == 0)
     {
-      if (_nextTarget == nil)
+      if (target == nil)
 	{
 	  [NSException raise: NSInternalInconsistencyException
 		      format: @"forwardInvocation without preparation"];
@@ -453,7 +508,7 @@
 	    }
 	}
       [anInvocation retainArgumentsIncludingTarget: NO];
-      [anInvocation setTarget: _nextTarget];
+      [anInvocation setTarget: target];
       _nextTarget = nil;
       [_group addInvocation: anInvocation];
       if (_isUndoing == NO && _isRedoing == NO && [_group actions] > 0)
@@ -597,7 +652,8 @@
 - (id) prepareWithInvocationTarget: (id)target
 {
   _nextTarget = target;
-  return self;
+  return AUTORELEASE([[GSUndoManagerProxy alloc] initWithManager: self
+                                                          target: target]);
 }
 
 /**
