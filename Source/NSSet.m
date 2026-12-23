@@ -793,7 +793,10 @@ static Class NSMutableSet_concrete_class;
                   while ((o = [e nextObject]) != nil)
                     {
                       o = [o valueForKeyPath: rem];
-                      [result addObject: o];
+                      if (o != nil)          /* as on macOS, skip nil values */
+                        {
+                          [result addObject: o];
+                        }
                     }
                   result = [result allObjects];
                 }
@@ -853,7 +856,10 @@ static Class NSMutableSet_concrete_class;
                   while ((o = [e nextObject]) != nil)
                     {
                       o = [o valueForKeyPath: rem];
-                      [result addObject: o];
+                      if (o != nil)          /* as on macOS, skip nil values */
+                        {
+                          [result addObject: o];
+                        }
                     }
                   result = GS_IMMUTABLE(result);
                 }

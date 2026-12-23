@@ -1745,7 +1745,10 @@ compare(id elem1, id elem2, void* context)
                   while ((o = [e nextObject]) != nil)
                     {
                       o = [o valueForKeyPath: rem];
-                      [result addObject: o];
+                      if (o != nil)          /* as on macOS, skip nil values */
+                        {
+                          [result addObject: o];
+                        }
                     }
                   result = [result allObjects];
                 }
@@ -1805,7 +1808,10 @@ compare(id elem1, id elem2, void* context)
                   while ((o = [e nextObject]) != nil)
                     {
                       o = [o valueForKeyPath: rem];
-                      [result addObject: o];
+                      if (o != nil)          /* as on macOS, skip nil values */
+                        {
+                          [result addObject: o];
+                        }
                     }
                   result = GS_IMMUTABLE(result);
                 }
