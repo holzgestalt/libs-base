@@ -394,6 +394,7 @@ static NSDictionary *_kvoSettingChange = nil;
         }
     }
   [_keyObserverMap release];
+  [_keyObserverSnapshots release];
   [_existingDependentKeys release];
   [_changeSets release];
   [_changeKeys release];
@@ -485,33 +486,36 @@ static NSDictionary *_kvoSettingChange = nil;
   GS_MUTEX_UNLOCK(_lock);
 }
 
-/* The per-key observer arrays are stored copy-on-write: they are never
- * mutated in place once stored, so -observersForKey: can hand out a snapshot
- * without copying, and a snapshot being enumerated stays valid even if an
- * observer callback adds or removes observers. */
+/* Each key's observers are kept in a mutable array, so adding one costs no
+ * more than the array grows.  -observersForKey: hands out an immutable
+ * snapshot, made when it is first asked for and kept until the key's
+ * observers change, so a snapshot being enumerated stays valid even if an
+ * observer callback adds or removes observers.  Copying the array on every
+ * change instead made adding N observers to one key cost N*N/2 retained
+ * pointers until the autorelease pool was drained: gigabytes when a table
+ * column is bound through the arranged objects of a few thousand items. */
 - (void) addObserver: (_NSKVOKeyObserver *)observer
 {
-  NSString	*key = observer.key;
-  NSArray	*observersForKey;
+  NSString		*key = observer.key;
+  NSMutableArray	*observersForKey;
 
   GS_MUTEX_LOCK(_lock);
   observersForKey = [_keyObserverMap objectForKey:key];
-  if (observersForKey)
+  if (observersForKey == nil)
     {
-      observersForKey = [observersForKey arrayByAddingObject:observer];
+      observersForKey = [[NSMutableArray alloc] initWithCapacity: 1];
+      [_keyObserverMap setObject:observersForKey forKey:key];
+      [observersForKey release];
     }
-  else
-    {
-      observersForKey = [NSArray arrayWithObject:observer];
-    }
-  [_keyObserverMap setObject:observersForKey forKey:key];
+  [observersForKey addObject:observer];
+  [_keyObserverSnapshots removeObjectForKey:key];
   GS_MUTEX_UNLOCK(_lock);
 }
 
 - (void) removeObserver: (_NSKVOKeyObserver *)observer
 {
-  NSString	*key;
-  NSArray	*observersForKey;
+  NSString		*key;
+  NSMutableArray	*observersForKey;
 
   GS_MUTEX_LOCK(_lock);
   key = observer.key;
@@ -519,16 +523,11 @@ static NSDictionary *_kvoSettingChange = nil;
   [observer setIsRemoved: YES];
   if (observersForKey != nil)
     {
-      NSMutableArray *updated = [[observersForKey mutableCopy] autorelease];
-
-      [updated removeObject:observer];
-      if ([updated count] == 0)
+      [observersForKey removeObject:observer];
+      [_keyObserverSnapshots removeObjectForKey:key];
+      if ([observersForKey count] == 0)
         {
           [_keyObserverMap removeObjectForKey:key];
-        }
-      else
-        {
-          [_keyObserverMap setObject:updated forKey:key];
         }
     }
   GS_MUTEX_UNLOCK(_lock);
@@ -539,7 +538,24 @@ static NSDictionary *_kvoSettingChange = nil;
   NSArray	*result;
 
   GS_MUTEX_LOCK(_lock);
-  result = [[[_keyObserverMap objectForKey:key] retain] autorelease];
+  result = [_keyObserverSnapshots objectForKey:key];
+  if (result == nil)
+    {
+      NSArray	*observersForKey = [_keyObserverMap objectForKey:key];
+
+      if (observersForKey != nil)
+        {
+          result = [observersForKey copy];
+          if (_keyObserverSnapshots == nil)
+            {
+              _keyObserverSnapshots
+                = [[NSMutableDictionary alloc] initWithCapacity: 1];
+            }
+          [_keyObserverSnapshots setObject:result forKey:key];
+          [result release];
+        }
+    }
+  result = [[result retain] autorelease];
   GS_MUTEX_UNLOCK(_lock);
   return result;
 }

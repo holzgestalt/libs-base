@@ -169,6 +169,7 @@
 @interface _NSKVOObservationInfo : NSObject
 {
   NSMutableDictionary	*_keyObserverMap;
+  NSMutableDictionary	*_keyObserverSnapshots;
   NSInteger             _dependencyDepth;
   NSMutableSet          *_existingDependentKeys;
   NSMutableSet          *_dependencyAncestorKeys;
